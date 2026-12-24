@@ -1,0 +1,131 @@
+name: quillion
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    container_name: quillion-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-quillion}
+      POSTGRES_USER: ${POSTGRES_USER:-quillion_owner}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change_me_owner_password}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-quillion_owner} -d ${POSTGRES_DB:-quillion}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - internal_net
+
+  ollama:
+    image: ollama/ollama:latest
+    container_name: quillion-ollama
+    restart: unless-stopped
+    environment:
+      OLLAMA_CONTEXT_LENGTH: ${DEFAULT_NUM_CTX:-8192}
+      OLLAMA_KEEP_ALIVE: ${OLLAMA_KEEP_ALIVE:-30m}
+    volumes:
+      - ${OLLAMA_MODELS_DIR:-../../ollama-models}:/root/.ollama
+    # Models are intentionally NOT auto-pulled. After `docker compose up -d`:
+    #   docker exec -it quillion-ollama ollama pull nomic-embed-text
+    #   docker exec -it quillion-ollama ollama pull qwen2.5:3b
+    networks:
+      - internal_net
+
+  api:
+    build:
+      context: ../
+      dockerfile: apps/api/Dockerfile
+    container_name: quillion-api
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      HOST: 0.0.0.0
+      APP_ORIGIN: ${APP_ORIGIN:-https://quillion.lan}
+      CORS_ORIGINS: ${CORS_ORIGINS:-https://quillion.lan,https://localhost}
+      COOKIE_SECURE: ${COOKIE_SECURE:-true}
+      COOKIE_NAME: ${COOKIE_NAME:-quillion_rt}
+      DATABASE_URL: postgres://${APP_DB_USER:-quillion_app}:${APP_DB_PASSWORD:-change_me_app_password}@postgres:5432/${POSTGRES_DB:-quillion}
+      DATABASE_MIGRATE_URL: postgres://${POSTGRES_USER:-quillion_owner}:${POSTGRES_PASSWORD:-change_me_owner_password}@postgres:5432/${POSTGRES_DB:-quillion}
+      APP_DB_USER: ${APP_DB_USER:-quillion_app}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:-change_me_app_password}
+      UPLOAD_DIR: /data/uploads
+      MAX_UPLOAD_BYTES: ${MAX_UPLOAD_BYTES:-52428800}
+      DEFAULT_STORAGE_QUOTA_BYTES: ${DEFAULT_STORAGE_QUOTA_BYTES:-5368709120}
+      JWT_ISSUER: ${JWT_ISSUER:-https://quillion.lan}
+      JWT_AUDIENCE: ${JWT_AUDIENCE:-quillion-web}
+      JWT_KID: ${JWT_KID:-quillion-2026-01}
+      JWT_ACCESS_TTL_SECONDS: ${JWT_ACCESS_TTL_SECONDS:-900}
+      JWT_REFRESH_TTL_SECONDS: ${JWT_REFRESH_TTL_SECONDS:-604800}
+      JWT_PRIVATE_KEY_PATH: /run/secrets/jwt_private_key
+      JWT_PUBLIC_KEY_PATH: /run/secrets/jwt_public_key
+      MASTER_KEY_PATH: /run/secrets/master_key
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://ollama:11434}
+      OLLAMA_ALLOWED_HOSTS: ${OLLAMA_ALLOWED_HOSTS:-ollama:11434,host.docker.internal:11434,localhost:11434,127.0.0.1:11434}
+      DEFAULT_LLM_MODEL: ${DEFAULT_LLM_MODEL:-qwen2.5:3b}
+      EMBEDDING_MODEL: ${EMBEDDING_MODEL:-nomic-embed-text}
+      EMBEDDING_DIM: ${EMBEDDING_DIM:-768}
+      DEFAULT_NUM_CTX: ${DEFAULT_NUM_CTX:-8192}
+      OLLAMA_KEEP_ALIVE: ${OLLAMA_KEEP_ALIVE:-30m}
+    volumes:
+      - uploads_data:/data/uploads
+    secrets:
+      - jwt_private_key
+      - jwt_public_key
+      - master_key
+    networks:
+      - internal_net
+
+  caddy:
+    image: caddy:2-alpine
+    container_name: quillion-caddy
+    restart: unless-stopped
+    depends_on:
+      - api
+      - web-build
+    ports:
+      - "${CADDY_HTTP_PORT:-8080}:80"
+      - "${CADDY_HTTPS_PORT:-8443}:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+      - web_dist:/srv/quillion-web:ro
+    networks:
+      - internal_net
+
+  web-build:
+    build:
+      context: ../apps/web
+      dockerfile: Dockerfile
+    container_name: quillion-web-build
+    restart: "no"
+    volumes:
+      - web_dist:/out
+
+secrets:
+  jwt_private_key:
+    file: ../secrets/jwt-ed25519-private.pem
+  jwt_public_key:
+    file: ../secrets/jwt-ed25519-public.pem
+  master_key:
+    file: ../secrets/master.key
+
+volumes:
+  pgdata:
+  uploads_data:
+  caddy_data:
+  caddy_config:
+  web_dist:
+
+networks:
+  internal_net:
+    driver: bridge

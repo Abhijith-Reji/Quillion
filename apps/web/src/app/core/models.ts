@@ -1,0 +1,130 @@
+export interface UserProfile {
+  id: string;
+  tenant_id: string;
+  email: string;
+  display_name: string;
+  role: 'user' | 'admin';
+  status: string;
+  storage_quota_bytes: number;
+  storage_used_bytes: number;
+  document_count?: number;
+  current_session_id?: string;
+  created_at?: string;
+  sessions?: AuthSessionRow[];
+}
+
+export interface AuthSessionRow {
+  id: string;
+  user_agent: string | null;
+  ip_address: string | null;
+  created_at: string;
+  last_used_at: string;
+  expires_at: string;
+}
+
+export interface CategoryRow {
+  id: string;
+  name: string;
+  is_default: boolean;
+  is_active: boolean;
+  document_count: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface DocumentRow {
+  id: string;
+  title: string;
+  category_id: string;
+  category_name: string;
+  active_version_id: string | null;
+  is_active: boolean;
+  active_version_number: number | null;
+  active_chunk_count: number | null;
+  latest_version_id: string | null;
+  latest_version_number: number | null;
+  original_filename: string | null;
+  mime_type: string | null;
+  size_bytes: number;
+  latest_status: 'processing' | 'active' | 'failed' | 'inactive' | null;
+  latest_error: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CitationSource {
+  document_id: string;
+  title: string;
+  version_id: string;
+  chunk_id: string;
+  snippet: string;
+  page?: number;
+  heading?: string;
+  similarity: number;
+  rrf_score: number;
+}
+
+export interface ConversationRow {
+  id: string;
+  title: string;
+  scope_json: { category_ids?: string[]; document_ids?: string[] };
+  is_pinned: boolean;
+  message_count?: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ChatMessageRow {
+  id: string;
+  role: 'user' | 'assistant';
+  content: string;
+  citations_json: CitationSource[];
+  created_at?: string;
+  streaming?: boolean;
+  retrieval_ms?: number;
+}
+
+export interface WorkspaceAiSettings {
+  llm_model: string;
+  temperature: number;
+  top_p: number;
+  max_context_tokens: number;
+  top_k: number;
+  similarity_threshold: number;
+  chunk_size: number;
+  chunk_overlap: number;
+  system_prompt: string;
+  updated_at?: string;
+}
+
+export interface InstanceAiSummary {
+  default_llm_model: string;
+  embedding_model: string;
+  embedding_dim: number;
+  default_num_ctx: number;
+}
+
+export interface AdminAiConfig {
+  endpoint_url: string;
+  allowed_hosts: string[];
+  has_api_key: boolean;
+  default_llm_model: string;
+  embedding_model: string;
+  embedding_dim: number;
+  default_num_ctx: number;
+  max_users: number;
+  updated_at: string;
+}
+
+export interface AdminUserStorageRow {
+  id: string;
+  display_name: string;
+  email: string;
+  role: string;
+  status: string;
+  document_count: number;
+  storage_used_bytes: number;
+  storage_quota_bytes: number;
+  usage_percent: number;
+  created_at: string;
+}

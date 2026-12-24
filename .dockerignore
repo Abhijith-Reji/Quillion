@@ -1,0 +1,11 @@
+node_modules
+**/node_modules
+dist
+**/dist
+.git
+.env
+secrets
+data
+Docs
+"Reference Images"
+apps/web/.angular

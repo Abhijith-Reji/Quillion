@@ -1,0 +1,37 @@
+# Dependencies
+node_modules/
+**/node_modules/
+
+# Build outputs
+dist/
+**/dist/
+apps/web/.angular/
+**/*.tsbuildinfo
+
+# Environment & Secrets (NEVER commit)
+.env
+infra/.env
+.env.local
+.env.*.local
+secrets/
+*.pem
+*.key
+*.crt
+!infra/scripts/
+
+# Runtime data, local models & uploads
+data/
+uploads/
+ollama-models/
+*.log
+*.tmp
+*.bak
+
+# Test & coverage outputs
+coverage/
+
+# OS & Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

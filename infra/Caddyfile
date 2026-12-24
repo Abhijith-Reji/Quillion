@@ -1,0 +1,35 @@
+{
+	local_certs
+}
+
+quillion.lan, localhost {
+	tls internal
+
+	encode zstd gzip
+
+	# Security headers for SPA & API responses
+	header {
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		X-Frame-Options "SAMEORIGIN"
+		-Server
+	}
+
+	# Unbuffered SSE + API proxy to Fastify
+	handle /api/* {
+		reverse_proxy api:3000 {
+			flush_interval -1
+			transport http {
+				read_timeout 180s
+				write_timeout 180s
+			}
+		}
+	}
+
+	# Angular static SPA dist
+	handle {
+		root * /srv/quillion-web
+		try_files {path} /index.html
+		file_server
+	}
+}

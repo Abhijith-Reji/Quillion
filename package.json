@@ -1,0 +1,18 @@
+{
+  "name": "quillion",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Quillion — Self-hosted Private LAN RAG Knowledge Assistant",
+  "scripts": {
+    "gen:keys": "node infra/scripts/generate-keys.mjs",
+    "dev:api": "npm --prefix apps/api run dev",
+    "build:api": "npm --prefix apps/api run build",
+    "typecheck:api": "npm --prefix apps/api run typecheck",
+    "migrate": "npm --prefix apps/api run migrate",
+    "seed:admin": "npm --prefix apps/api run seed:admin",
+    "dev:web": "npm --prefix apps/web run start",
+    "build:web": "npm --prefix apps/web run build",
+    "compose:up": "docker compose --env-file .env -f infra/docker-compose.yml up -d --build",
+    "compose:down": "docker compose --env-file .env -f infra/docker-compose.yml down"
+  }
+}
