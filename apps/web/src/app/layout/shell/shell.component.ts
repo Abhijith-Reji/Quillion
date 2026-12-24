@@ -27,6 +27,8 @@ export class ShellComponent implements OnInit, OnDestroy {
   readonly chatRuns = inject(ChatRunService);
 
   readonly collapsed = signal(false);
+  readonly closing = signal(false);
+  private closeTimer: ReturnType<typeof setTimeout> | null = null;
   readonly editingId = signal<string | null>(null);
   readonly draggedId = signal<string | null>(null);
   readonly dragOverId = signal<string | null>(null);
@@ -44,7 +46,26 @@ export class ShellComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    if (this.closeTimer) clearTimeout(this.closeTimer);
     this.idleLogout.stop();
+  }
+
+  toggleSidebar(): void {
+    if (this.closeTimer) {
+      clearTimeout(this.closeTimer);
+      this.closeTimer = null;
+    }
+    if (!this.collapsed() && !this.closing()) {
+      this.closing.set(true);
+      this.closeTimer = setTimeout(() => {
+        this.closeTimer = null;
+        this.collapsed.set(true);
+        this.closing.set(false);
+      }, 210);
+    } else {
+      this.closing.set(false);
+      this.collapsed.set(false);
+    }
   }
 
   newChat(): void {

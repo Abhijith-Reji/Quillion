@@ -26,6 +26,7 @@ export class ChatPage implements OnInit, OnDestroy {
   readonly catService = inject(CategoriesService);
 
   private readonly scrollEl = viewChild<ElementRef<HTMLElement>>('scrollContainer');
+  private readonly promptEl = viewChild<ElementRef<HTMLTextAreaElement>>('promptInput');
 
   readonly categoryOptions = computed<SelectOption[]>(() => [
     { value: '', label: 'All categories' },
@@ -252,7 +253,12 @@ export class ChatPage implements OnInit, OnDestroy {
 
   usePrompt(text: string): void {
     this.promptText = text;
-    void this.send();
+    queueMicrotask(() => {
+      const el = this.promptEl()?.nativeElement;
+      if (!el) return;
+      el.focus();
+      el.setSelectionRange(text.length, text.length);
+    });
   }
 
   regenerate(): void {

@@ -141,6 +141,8 @@ export interface OllamaChatMessage {
   content: string;
 }
 
+const TRIVIAL_MESSAGE_RE = /^(hi|hey|hello|yo|thanks|thank you|ok|okay|bye|goodbye|sup|good morning|good evening)[!.\s?]*$/i;
+
 export async function rewriteFollowUpQuery(
   history: Array<{ role: 'user' | 'assistant'; content: string }>,
   question: string,
@@ -148,7 +150,7 @@ export async function rewriteFollowUpQuery(
   numCtx?: number,
   signal?: AbortSignal,
 ): Promise<string> {
-  if (history.length === 0) return question;
+  if (history.length === 0 || TRIVIAL_MESSAGE_RE.test(question.trim())) return question;
   const recent = history.slice(-4);
   const transcript = recent
     .map((m) => `${m.role === 'user' ? 'User' : 'Assistant'}: ${m.content.slice(0, 500)}`)

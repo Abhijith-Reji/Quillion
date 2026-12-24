@@ -15,8 +15,25 @@
   justify-content: space-between;
   padding: 14px 12px;
   gap: 12px;
-  transition: width 150ms ease-out;
+  transition: width 220ms cubic-bezier(0.22, 1, 0.36, 1), padding 220ms cubic-bezier(0.22, 1, 0.36, 1);
   overflow: hidden;
+
+  &.closing {
+    width: 68px;
+    pointer-events: none;
+    .history-section, .account-meta, .brand-wordmark,
+    .nav-section span:not(.material-symbols-outlined),
+    .new-chat-btn span:not(.material-symbols-outlined) {
+      opacity: 0; transform: translateX(-6px);
+      transition: opacity 140ms ease-out, transform 140ms ease-out;
+    }
+  }
+
+  .nav-item,
+  .section-label,
+  .new-chat-btn {
+    white-space: nowrap;
+  }
 
   &.collapsed {
     width: 68px;
@@ -209,11 +226,12 @@
 .history-list {
   list-style: none;
   margin: 0;
-  padding: 0;
+  padding: 0 2px 0 0;
   display: flex;
   flex-direction: column;
   gap: 2px;
   overflow-y: auto;
+  overflow-x: hidden;
   flex: 1;
 }
 
@@ -282,51 +300,6 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.title-viewport {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  position: relative;
-}
-
-.title-text {
-  display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.title-viewport.is-sliding {
-  mask-image: linear-gradient(to right, var(--q-bg-elevated) 0%, var(--q-bg-elevated) 90%, transparent 100%);
-  -webkit-mask-image: linear-gradient(to right, var(--q-bg-elevated) 0%, var(--q-bg-elevated) 90%, transparent 100%);
-
-  .title-text {
-    display: inline-block;
-    overflow: visible;
-    text-overflow: clip;
-    will-change: transform;
-    animation: q-marquee-scroll var(--slide-dur, 10s) linear 350ms infinite;
-  }
-}
-
-@keyframes q-marquee-scroll {
-  0%, 10% {
-    transform: translateX(0);
-  }
-  65%, 82% {
-    transform: translateX(var(--slide-dist, -40px));
-  }
-  100% {
-    transform: translateX(0);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .title-viewport.is-sliding .title-text {
-    animation: none;
-  }
 }
 
 .pin-icon {
@@ -444,14 +417,6 @@
   border-radius: var(--q-radius-lg);
   background: var(--q-bg-elevated);
   border: 1px solid var(--q-border-subtle);
-
-  &.collapsed {
-    flex-direction: column;
-    padding: 6px 4px;
-    background: transparent;
-    border-color: transparent;
-    gap: 8px;
-  }
 }
 
 .account-link {

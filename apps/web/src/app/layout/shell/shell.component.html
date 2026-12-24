@@ -1,5 +1,5 @@
 <div class="shell-layout">
-  <aside class="sidebar" [class.collapsed]="collapsed()">
+  <aside class="sidebar" [class.collapsed]="collapsed()" [class.closing]="closing()">
     <div class="sidebar-top">
       <div class="brand-row">
         <a routerLink="/chat" class="brand-link">
@@ -12,8 +12,8 @@
         <button
           type="button"
           class="btn btn-secondary btn-icon"
-          (click)="collapsed.set(!collapsed())"
-          [title]="collapsed() ? 'Expand sidebar' : 'Collapse sidebar'"
+          (click)="toggleSidebar()"
+          [title]="collapsed() || closing() ? 'Expand sidebar' : 'Collapse sidebar'"
         >
           <span class="material-symbols-outlined">dock_to_left</span>
         </button>
@@ -47,7 +47,7 @@
       </div>
 
       @if (!collapsed()) {
-        <div class="history-section">
+        <div class="history-section scroll-reveal-host">
           <div class="history-head">
             <span class="section-label">Recent Chats</span>
             @if (convService.conversations().length > 0) {
@@ -58,7 +58,7 @@
           @if (convService.conversations().length === 0) {
             <p class="muted history-empty">No conversations yet.</p>
           } @else {
-            <ul class="history-list" aria-label="Chat history">
+            <ul class="history-list scroll-auto-hide" aria-label="Chat history">
               @for (c of convService.conversations(); track c.id) {
                 <li
                   class="history-row"

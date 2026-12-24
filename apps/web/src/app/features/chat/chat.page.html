@@ -55,7 +55,6 @@
           <article class="msg-user-row">
             <div class="user-bubble-wrap">
               <div class="user-bubble">
-                <span class="msg-label">You</span>
                 <div class="user-text">{{ msg.content }}</div>
               </div>
               @if (msg.created_at) {
@@ -179,6 +178,7 @@
   <footer class="composer-area">
     <form class="composer-box" (ngSubmit)="send()">
       <textarea
+        #promptInput
         class="composer-input"
         rows="2"
         name="prompt"
