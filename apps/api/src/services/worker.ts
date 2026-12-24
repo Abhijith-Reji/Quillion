@@ -1,6 +1,6 @@
 import type { FastifyBaseLogger } from 'fastify';
 import { withSystemTx } from '../db/pool.js';
-import { getEnv } from '../env.js';
+import { getEnv } from '../config/env.js';
 import { processVersionJob, safeRemoveFileIfExists } from './rag.js';
 
 let timer: NodeJS.Timeout | null = null;

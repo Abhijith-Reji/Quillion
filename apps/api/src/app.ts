@@ -3,15 +3,15 @@ import cookie from '@fastify/cookie';
 import cors from '@fastify/cors';
 import multipart from '@fastify/multipart';
 import rateLimit from '@fastify/rate-limit';
-import { getEnv } from './env.js';
+import { getEnv } from './config/env.js';
 import { errorHandler } from './lib/errors.js';
-import { authRoutes } from './routes/auth.js';
-import { categoryRoutes } from './routes/categories.js';
-import { documentRoutes } from './routes/documents.js';
-import { conversationRoutes } from './routes/conversations.js';
-import { chatRoutes } from './routes/chat.js';
-import { settingsRoutes } from './routes/settings.js';
-import { adminRoutes } from './routes/admin.js';
+import { authRoutes } from './modules/auth/auth.routes.js';
+import { categoryRoutes } from './modules/categories/categories.routes.js';
+import { documentRoutes } from './modules/documents/documents.routes.js';
+import { conversationRoutes } from './modules/conversations/conversations.routes.js';
+import { chatRoutes } from './modules/chat/chat.routes.js';
+import { settingsRoutes } from './modules/settings/settings.routes.js';
+import { adminRoutes } from './modules/admin/admin.routes.js';
 import { testOllamaConnection } from './services/ollama.js';
 
 export async function buildApp(): Promise<FastifyInstance> {

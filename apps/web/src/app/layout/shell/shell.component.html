@@ -1,0 +1,152 @@
+<div class="shell-layout">
+  <aside class="sidebar" [class.collapsed]="collapsed()">
+    <div class="sidebar-top">
+      <div class="brand-row">
+        <a routerLink="/chat" class="brand-link">
+          @if (collapsed()) {
+            <img src="/assets/brand/quillion-app-icon.svg" alt="Quillion" class="brand-icon" />
+          } @else {
+            <img src="/assets/brand/quillion-logo-dark-bg.svg" alt="Quillion" class="brand-wordmark" />
+          }
+        </a>
+        <button
+          type="button"
+          class="btn btn-secondary btn-icon"
+          (click)="collapsed.set(!collapsed())"
+          [title]="collapsed() ? 'Expand sidebar' : 'Collapse sidebar'"
+        >
+          <span class="material-symbols-outlined">dock_to_left</span>
+        </button>
+      </div>
+
+      <button type="button" class="btn btn-primary new-chat-btn" (click)="newChat()">
+        <span class="material-symbols-outlined">edit_square</span>
+        @if (!collapsed()) {
+          <span>New chat</span>
+        }
+      </button>
+
+      <div class="nav-section">
+        @if (!collapsed()) {
+          <span class="section-label">Workspace</span>
+        }
+        <nav class="nav-list" aria-label="Primary navigation">
+          <a routerLink="/chat" routerLinkActive="active" class="nav-item" [routerLinkActiveOptions]="{ exact: false }">
+            <span class="material-symbols-outlined">chat</span>
+            @if (!collapsed()) { <span>Chat</span> }
+          </a>
+          <a routerLink="/documents" routerLinkActive="active" class="nav-item">
+            <span class="material-symbols-outlined">description</span>
+            @if (!collapsed()) { <span>Documents</span> }
+          </a>
+          <a routerLink="/categories" routerLinkActive="active" class="nav-item">
+            <span class="material-symbols-outlined">folder_open</span>
+            @if (!collapsed()) { <span>Categories</span> }
+          </a>
+          <a routerLink="/settings" routerLinkActive="active" class="nav-item">
+            <span class="material-symbols-outlined">tune</span>
+            @if (!collapsed()) { <span>AI Settings</span> }
+          </a>
+          <a routerLink="/profile" routerLinkActive="active" class="nav-item">
+            <span class="material-symbols-outlined">person</span>
+            @if (!collapsed()) { <span>Profile</span> }
+          </a>
+        </nav>
+      </div>
+
+      @if (!collapsed()) {
+        <div class="history-section">
+          <div class="history-head">
+            <span class="section-label">Recent Chats</span>
+            <a routerLink="/history" class="history-all-link">All ({{ convService.conversations().length }})</a>
+          </div>
+
+          @if (convService.conversations().length === 0) {
+            <p class="muted history-empty">No conversations yet.</p>
+          } @else {
+            <ul class="history-list" aria-label="Chat history">
+              @for (c of convService.conversations(); track c.id) {
+                <li class="history-row" [class.active]="convService.activeConversationId() === c.id">
+                  @if (editingId() === c.id) {
+                    <input
+                      class="rename-input"
+                      type="text"
+                      [(ngModel)]="editingTitle"
+                      (keydown.enter)="commitRename(c.id)"
+                      (keydown.escape)="cancelRename()"
+                      (blur)="commitRename(c.id)"
+                      maxlength="200"
+                      autofocus
+                    />
+                  } @else {
+                    <a [routerLink]="['/chat', c.id]" class="history-title" [title]="c.title">
+                      @if (c.is_pinned) {
+                        <span class="material-symbols-outlined pin-icon">push_pin</span>
+                      }
+                      <span class="truncate">{{ c.title }}</span>
+                    </a>
+                    <div class="row-actions">
+                      <button
+                        type="button"
+                        class="row-btn"
+                        title="Rename chat"
+                        aria-label="Rename chat"
+                        (click)="startRename($event, c)"
+                      >
+                        <span class="material-symbols-outlined">edit</span>
+                      </button>
+                      <button
+                        type="button"
+                        class="row-btn danger"
+                        title="Delete chat"
+                        aria-label="Delete chat"
+                        (click)="deleteChat($event, c)"
+                      >
+                        <span class="material-symbols-outlined">delete</span>
+                      </button>
+                    </div>
+                  }
+                </li>
+              }
+            </ul>
+          }
+        </div>
+      }
+    </div>
+
+    <div class="sidebar-bottom">
+      @if (!collapsed()) {
+        @if (userService.profile(); as p) {
+          <div class="quota-card">
+            <div class="quota-top">
+              <span class="quota-label">Storage</span>
+              <span class="mono quota-nums">
+                {{ fmtBytes(p.storage_used_bytes) }} / {{ fmtBytes(p.storage_quota_bytes) }}
+              </span>
+            </div>
+            <div class="quota-bar">
+              <div class="quota-fill" [style.width.%]="userService.storagePercent()"></div>
+            </div>
+          </div>
+        }
+      }
+
+      <button
+        type="button"
+        class="btn btn-ghost signout-btn"
+        [class.btn-icon]="collapsed()"
+        (click)="signOut()"
+        title="Sign out"
+      >
+        <span class="material-symbols-outlined">logout</span>
+        @if (!collapsed()) {
+          <span>Sign out</span>
+        }
+      </button>
+    </div>
+  </aside>
+
+  <main class="main-pane">
+    <router-outlet />
+  </main>
+</div>

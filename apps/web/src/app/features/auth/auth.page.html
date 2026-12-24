@@ -1,0 +1,144 @@
+<div class="auth-layout">
+  <section class="auth-hero">
+    <div class="hero-top">
+      <img src="/assets/brand/quillion-logo-dark-bg.svg" alt="Quillion" class="hero-logo" />
+      <span class="badge badge-primary mono">
+        <span class="dot"></span>
+        100% Local LAN · Zero Cloud
+      </span>
+    </div>
+
+    <div class="hero-body">
+      <h1>Private Knowledge,<br />Grounded on Your LAN.</h1>
+      <p class="muted hero-lead">
+        Query PDFs, DOCX, Markdown, and TXT notes through locally hosted AI models—with
+        verifiable citations and zero external data transfer.
+      </p>
+
+      <div class="pill-row">
+        <div class="stat-pill">
+          <span class="mono stat-val">5.0 GB</span>
+          <span class="muted stat-lbl">Isolated Quota</span>
+        </div>
+        <div class="stat-pill">
+          <span class="mono stat-val">8,192</span>
+          <span class="muted stat-lbl">num_ctx Window</span>
+        </div>
+        <div class="stat-pill">
+          <span class="mono stat-val">EdDSA</span>
+          <span class="muted stat-lbl">Rotating Sessions</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="hero-foot muted">
+      <span class="mono">https://quillion.lan</span>
+    </div>
+  </section>
+
+  <section class="auth-form-pane">
+    <div class="card auth-card">
+      <div class="tab-bar">
+        <a routerLink="/login" class="tab-link" [class.active]="mode() === 'login'">Sign in</a>
+        <a routerLink="/register" class="tab-link" [class.active]="mode() === 'register'">Create account</a>
+      </div>
+
+      <header class="card-head">
+        <h2>{{ mode() === 'login' ? 'Sign in to Quillion' : 'Create your workspace' }}</h2>
+        <p class="muted">
+          {{
+            mode() === 'login'
+              ? 'Enter your LAN workspace credentials to continue.'
+              : 'Create an isolated personal workspace on this LAN instance.'
+          }}
+        </p>
+      </header>
+
+      @if (mode() === 'register' && regClosed()) {
+        <div class="alert-warning">
+          <span class="material-symbols-outlined">lock</span>
+          <span>
+            Account limit reached ({{ currentUsers() }} / {{ maxUsers() }}).
+            Contact an administrator to raise the user limit.
+          </span>
+        </div>
+      }
+
+      @if (errorMsg()) {
+        <div class="alert-error">
+          <span class="material-symbols-outlined">error</span>
+          <span>{{ errorMsg() }}</span>
+        </div>
+      }
+
+      <form class="form-stack" (ngSubmit)="submit()">
+        @if (mode() === 'register') {
+          <label class="field-label">
+            Display name
+            <input
+              class="input"
+              type="text"
+              name="displayName"
+              [(ngModel)]="displayName"
+              placeholder="Alex Mercer"
+              required
+              autocomplete="name"
+            />
+          </label>
+        }
+
+        <label class="field-label">
+          Email
+          <input
+            class="input"
+            type="email"
+            name="email"
+            [(ngModel)]="email"
+            placeholder="you@quillion.lan"
+            required
+            autocomplete="email"
+          />
+        </label>
+
+        <label class="field-label">
+          Password
+          <input
+            class="input"
+            type="password"
+            name="password"
+            [(ngModel)]="password"
+            [placeholder]="mode() === 'register' ? '8–72 characters' : 'Enter password'"
+            required
+            autocomplete="current-password"
+          />
+        </label>
+
+        <button
+          type="submit"
+          class="btn btn-primary submit-btn"
+          [disabled]="submitting() || (mode() === 'register' && regClosed())"
+        >
+          @if (submitting()) {
+            <span>Please wait...</span>
+          } @else {
+            <span>{{ mode() === 'login' ? 'Sign in' : 'Create account' }}</span>
+            <span class="material-symbols-outlined">arrow_forward</span>
+          }
+        </button>
+      </form>
+
+      <footer class="card-foot muted">
+        @if (mode() === 'login') {
+          Need a local workspace?
+          <a routerLink="/register" class="accent-link">Create account</a>
+        } @else {
+          Already have an account?
+          <a routerLink="/login" class="accent-link">Sign in</a>
+          @if (maxUsers() > 0 && !regClosed()) {
+            <span class="mono cap-note">· {{ currentUsers() }}/{{ maxUsers() }} accounts used</span>
+          }
+        }
+      </footer>
+    </div>
+  </section>
+</div>

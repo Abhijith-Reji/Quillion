@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import { importPKCS8, importSPKI, jwtVerify, SignJWT, type KeyLike } from 'jose';
 import { errors as joseErrors } from 'jose';
-import { getEnv, readSecretFile } from '../env.js';
+import { getEnv, readSecretFile } from '../config/env.js';
 import { ApiError } from './errors.js';
 
 export interface AuthContext {

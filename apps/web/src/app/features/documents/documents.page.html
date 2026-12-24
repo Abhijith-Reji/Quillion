@@ -1,0 +1,160 @@
+<div class="page-wrap">
+  <header class="page-head">
+    <div>
+      <h1>Documents Library</h1>
+      <p class="muted">Upload PDF (text-layer), DOCX, TXT, or Markdown files (50 MB max per file).</p>
+    </div>
+    <button type="button" class="btn btn-primary" (click)="showUpload.set(!showUpload())">
+      <span class="material-symbols-outlined">upload_file</span>
+      <span>{{ showUpload() ? 'Close Upload' : 'Upload Document' }}</span>
+    </button>
+  </header>
+
+  @if (errorMsg()) {
+    <div class="alert-error">
+      <span class="material-symbols-outlined">error</span>
+      <span>{{ errorMsg() }}</span>
+    </div>
+  }
+  @if (successMsg()) {
+    <div class="alert-success">
+      <span class="material-symbols-outlined">check_circle</span>
+      <span>{{ successMsg() }}</span>
+    </div>
+  }
+
+  @if (showUpload()) {
+    <section class="card upload-card">
+      <h3>Upload to your workspace</h3>
+      <div class="upload-grid">
+        <label class="field-label">
+          File (PDF, DOCX, TXT, MD)
+          <input class="input" type="file" accept=".pdf,.docx,.txt,.md,.markdown" (change)="onFileSelected($event)" />
+        </label>
+        <label class="field-label">
+          Category
+          <select class="select" [(ngModel)]="uploadCategoryId">
+            @for (cat of catService.categories(); track cat.id) {
+              @if (cat.is_active) {
+                <option [value]="cat.id">{{ cat.name }}</option>
+              }
+            }
+          </select>
+        </label>
+        <label class="field-label">
+          Title (optional)
+          <input class="input" type="text" [(ngModel)]="uploadTitle" placeholder="Defaults to filename" />
+        </label>
+      </div>
+      <div class="upload-foot">
+        <span class="muted mono">
+          @if (selectedFile) {
+            {{ selectedFile.name }} · {{ fmtBytes(selectedFile.size) }}
+          } @else {
+            No file selected
+          }
+        </span>
+        <button type="button" class="btn btn-primary" [disabled]="!selectedFile || uploading()" (click)="upload()">
+          {{ uploading() ? 'Uploading...' : 'Queue Ingestion' }}
+        </button>
+      </div>
+    </section>
+  }
+
+  <div class="toolbar">
+    <div class="toolbar-left">
+      <input
+        class="input search-input"
+        type="search"
+        [(ngModel)]="search"
+        (ngModelChange)="load()"
+        placeholder="Search title or filename..."
+      />
+      <select class="select filter-select" [(ngModel)]="categoryFilter" (ngModelChange)="load()" aria-label="Filter by category">
+        <option value="">All categories</option>
+        @for (cat of catService.categories(); track cat.id) {
+          <option [value]="cat.id">{{ cat.name }}</option>
+        }
+      </select>
+      <select class="select filter-select" [(ngModel)]="sortOrder" (ngModelChange)="load()" aria-label="Sort documents">
+        <option value="newest">Newest</option>
+        <option value="oldest">Oldest</option>
+        <option value="title">Title (A–Z)</option>
+        <option value="size">Largest</option>
+      </select>
+    </div>
+    <div class="chips">
+      @for (s of statuses; track s) {
+        <button type="button" class="chip" [class.active]="statusFilter === s" (click)="statusFilter = s; load()">
+          {{ s }}
+        </button>
+      }
+    </div>
+  </div>
+
+  <section class="card table-card">
+    @if (documents().length === 0) {
+      <div class="empty-row muted">No documents match your filter yet.</div>
+    } @else {
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Title</th>
+            <th>Category</th>
+            <th>Status</th>
+            <th>Version</th>
+            <th>Chunks</th>
+            <th>Size</th>
+            <th class="right">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (doc of documents(); track doc.id) {
+            <tr>
+              <td>
+                <a [routerLink]="['/documents', doc.id]" class="doc-title-link">{{ doc.title }}</a>
+                <div class="muted mono doc-sub">{{ doc.original_filename }}</div>
+              </td>
+              <td><span class="badge badge-neutral">{{ doc.category_name }}</span></td>
+              <td>
+                @if (!doc.is_active) {
+                  <span class="badge badge-neutral">Inactive</span>
+                } @else if (doc.latest_status === 'processing') {
+                  <span class="badge badge-warning">Processing</span>
+                } @else if (doc.latest_status === 'failed') {
+                  <span class="badge badge-error" [title]="doc.latest_error || ''">Failed</span>
+                } @else {
+                  <span class="badge badge-primary">Active</span>
+                }
+                @if (doc.latest_status === 'failed' && doc.latest_error) {
+                  <div class="err-hint">{{ doc.latest_error }}</div>
+                }
+              </td>
+              <td class="mono">v{{ doc.active_version_number || doc.latest_version_number || 1 }}</td>
+              <td class="mono">{{ doc.active_chunk_count ?? 0 }}</td>
+              <td class="mono">{{ fmtBytes(doc.size_bytes) }}</td>
+              <td class="right actions-cell">
+                @if (doc.latest_status === 'failed') {
+                  <button type="button" class="btn btn-warning btn-icon" title="Retry indexing" (click)="retry(doc)">
+                    <span class="material-symbols-outlined">refresh</span>
+                  </button>
+                }
+                <button
+                  type="button"
+                  class="btn btn-secondary btn-icon"
+                  [title]="doc.is_active ? 'Soft deactivate' : 'Reactivate'"
+                  (click)="toggleActive(doc)"
+                >
+                  <span class="material-symbols-outlined">{{ doc.is_active ? 'visibility_off' : 'visibility' }}</span>
+                </button>
+                <button type="button" class="btn btn-danger btn-icon" title="Hard purge" (click)="purge(doc)">
+                  <span class="material-symbols-outlined">delete_forever</span>
+                </button>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    }
+  </section>
+</div>

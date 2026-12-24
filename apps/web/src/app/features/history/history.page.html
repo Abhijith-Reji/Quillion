@@ -1,0 +1,74 @@
+<div class="page-wrap">
+  <header class="page-head">
+    <div>
+      <h1>Chat History</h1>
+      <p class="muted">Search, pin, rename, or remove saved conversations from your local workspace.</p>
+    </div>
+    <a routerLink="/chat" class="btn btn-primary">
+      <span class="material-symbols-outlined">edit_square</span>
+      <span>New chat</span>
+    </a>
+  </header>
+
+  <div class="search-wrap">
+    <span class="material-symbols-outlined search-icon">search</span>
+    <input
+      class="input search-input"
+      type="search"
+      [(ngModel)]="search"
+      (ngModelChange)="refresh()"
+      placeholder="Search chat sessions..."
+    />
+  </div>
+
+  <section class="card list-card">
+    @if (convService.conversations().length === 0) {
+      <div class="empty-row muted">No matching conversations found.</div>
+    } @else {
+      @for (c of convService.conversations(); track c.id) {
+        <div class="session-row">
+          <div class="row-main">
+            @if (editingId() === c.id) {
+              <input
+                class="input inline-input"
+                type="text"
+                [(ngModel)]="editingTitle"
+                maxlength="200"
+                (keydown.enter)="commitRename(c.id)"
+                (keydown.escape)="editingId.set(null)"
+                (blur)="commitRename(c.id)"
+              />
+            } @else {
+              <a [routerLink]="['/chat', c.id]" class="session-title">
+                <span class="material-symbols-outlined chat-ic">chat_bubble_outline</span>
+                <span class="truncate">{{ c.title }}</span>
+                @if (c.is_pinned) {
+                  <span class="badge badge-primary">Pinned</span>
+                }
+              </a>
+            }
+            <div class="muted mono row-meta">
+              {{ c.message_count ?? 0 }} messages · Updated {{ c.updated_at.slice(0, 16).replace('T', ' ') }}
+            </div>
+          </div>
+          <div class="row-actions">
+            <button
+              type="button"
+              class="btn btn-ghost btn-icon"
+              [title]="c.is_pinned ? 'Unpin' : 'Pin'"
+              (click)="togglePin(c)"
+            >
+              <span class="material-symbols-outlined" [class.pin-on]="c.is_pinned">push_pin</span>
+            </button>
+            <button type="button" class="btn btn-ghost btn-icon" title="Rename" (click)="startRename(c)">
+              <span class="material-symbols-outlined">edit</span>
+            </button>
+            <button type="button" class="btn btn-ghost btn-icon danger" title="Delete" (click)="remove(c)">
+              <span class="material-symbols-outlined">delete</span>
+            </button>
+          </div>
+        </div>
+      }
+    }
+  </section>
+</div>

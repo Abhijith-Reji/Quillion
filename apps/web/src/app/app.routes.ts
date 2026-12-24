@@ -17,7 +17,7 @@ export const routes: Routes = [
   {
     path: '',
     canMatch: [authGuard],
-    loadComponent: () => import('./layout/shell.component').then((m) => m.ShellComponent),
+    loadComponent: () => import('./layout/shell/shell.component').then((m) => m.ShellComponent),
     children: [
       { path: '', pathMatch: 'full', redirectTo: 'chat' },
       {
@@ -29,8 +29,17 @@ export const routes: Routes = [
         loadComponent: () => import('./features/chat/chat.page').then((m) => m.ChatPage),
       },
       {
+        path: 'history',
+        loadComponent: () => import('./features/history/history.page').then((m) => m.HistoryPage),
+      },
+      {
         path: 'documents',
         loadComponent: () => import('./features/documents/documents.page').then((m) => m.DocumentsPage),
+      },
+      {
+        path: 'documents/:id',
+        loadComponent: () =>
+          import('./features/documents/document-detail.page').then((m) => m.DocumentDetailPage),
       },
       {
         path: 'categories',

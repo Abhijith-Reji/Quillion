@@ -52,6 +52,49 @@ export interface DocumentRow {
   updated_at: string;
 }
 
+export interface DocumentVersionRow {
+  id: string;
+  version_number: number;
+  original_filename: string;
+  mime_type: string;
+  size_bytes: number;
+  sha256_hash: string;
+  status: 'processing' | 'active' | 'failed' | 'inactive';
+  chunk_count: number;
+  error_message: string | null;
+  created_at: string;
+}
+
+export interface DocumentDetailResponse {
+  document: {
+    id: string;
+    title: string;
+    category_id: string;
+    category_name: string;
+    active_version_id: string | null;
+    is_active: boolean;
+    created_at: string;
+    updated_at: string;
+  };
+  versions: DocumentVersionRow[];
+}
+
+export interface DocumentPreviewResponse {
+  kind: 'pdf' | 'markdown' | 'text';
+  original_filename: string;
+  size_bytes: number;
+  content?: string;
+  truncated?: boolean;
+}
+
+export interface DocumentChunkRow {
+  id: string;
+  chunk_index: number;
+  content: string;
+  metadata_json: { page?: number; heading?: string; format?: string };
+  is_active: boolean;
+}
+
 export interface CitationSource {
   document_id: string;
   title: string;

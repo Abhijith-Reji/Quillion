@@ -1,7 +1,7 @@
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="./Docs/assets/quillion-logo-dark-bg.svg" />
-  <source media="(prefers-color-scheme: light)" srcset="./Docs/assets/quillion-logo-light-bg.svg" />
-  <img alt="Quillion" src="./Docs/assets/quillion-logo-light-bg.svg" width="220" />
+  <source media="(prefers-color-scheme: dark)" srcset="./apps/web/public/assets/brand/quillion-logo-dark-bg.svg" />
+  <source media="(prefers-color-scheme: light)" srcset="./apps/web/public/assets/brand/quillion-logo-light-bg.svg" />
+  <img alt="Quillion" src="./apps/web/public/assets/brand/quillion-logo-light-bg.svg" width="220" />
 </picture>
 
 Self-hosted, privacy-first RAG (Retrieval-Augmented Generation) knowledge assistant deployed on a private LAN over mandatory local HTTPS (`https://quillion.lan`).
@@ -63,7 +63,33 @@ Self-hosted, privacy-first RAG (Retrieval-Augmented Generation) knowledge assist
 
 ---
 
+## Architecture Overview
+
+```text
+apps/
+├── api/src/
+│   ├── config/           # Env schema & secret file loaders
+│   ├── db/               # PostgreSQL pool, RLS tx helpers, migration runner
+│   ├── lib/              # EdDSA JWT, AES-256-GCM, magic bytes, SSRF guard, errors
+│   ├── modules/          # auth, categories, documents, conversations, chat, settings, admin
+│   │   └── <domain>/     # <domain>.routes.ts · .schemas.ts · .service.ts
+│   ├── services/         # Ollama client, chunkers, hybrid RAG, durable worker
+│   └── scripts/          # seed-admin.ts CLI bootstrap
+└── web/src/app/
+    ├── core/             # Auth (in-memory JWT + Web Locks), guards, interceptors, shared models
+    ├── layout/shell/     # shell.component.{ts,html,scss} (dark mode only)
+    └── features/         # auth, chat, history, documents, categories, settings, profile
+        └── <feature>/    # *.page.{ts,html,scss} + data/*-api.service.ts
+```
+
+> **UI Theme:** Quillion currently uses **dark mode only** (`#141413` / `#1f1f1e` / `#292927` / `#2ea078` Stitch tokens). Light mode is removed for now.
+
 ## Documentation
+- Technical architecture & security boundaries: [Docs/ARCHITECTURE.md](./Docs/ARCHITECTURE.md)
+- API & SSE event reference: [Docs/API.md](./Docs/API.md)
 - Setup, local HTTPS trust & operations guide: [Docs/SETUP.md](./Docs/SETUP.md)
 - Feature tracker & change log: [Docs/FEATURES.md](./Docs/FEATURES.md)
-- Product & architecture docs: `Docs/`
+- Original product & deck files: `Docs/`
+
+## License
+Distributed under the [MIT License](./LICENSE).

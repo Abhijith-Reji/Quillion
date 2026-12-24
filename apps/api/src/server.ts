@@ -1,6 +1,6 @@
 import { buildApp } from './app.js';
 import { closePool } from './db/pool.js';
-import { getEnv } from './env.js';
+import { getEnv } from './config/env.js';
 import { recoverStaleJobs, startBackgroundWorker, stopBackgroundWorker } from './services/worker.js';
 
 async function main(): Promise<void> {

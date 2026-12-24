@@ -1,5 +1,5 @@
 import pg from 'pg';
-import { getEnv } from '../env.js';
+import { getEnv } from '../config/env.js';
 import type { AuthContext } from '../lib/jwt.js';
 
 const { Pool } = pg;

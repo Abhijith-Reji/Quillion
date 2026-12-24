@@ -1,0 +1,201 @@
+<div class="page-wrap">
+  <header class="detail-head">
+    <div class="head-left">
+      <a routerLink="/documents" class="btn btn-secondary btn-icon" title="Back to Documents Library">
+        <span class="material-symbols-outlined">arrow_back</span>
+      </a>
+      @if (detail(); as d) {
+        <div class="title-col">
+          <div class="title-row">
+            <h1>{{ d.document.title }}</h1>
+            @if (!d.document.is_active) {
+              <span class="badge badge-neutral">Inactive</span>
+            } @else if (hasProcessingVersion()) {
+              <span class="badge badge-warning">v{{ latestVersionNumber() }} Processing</span>
+            } @else {
+              <span class="badge badge-primary">Active</span>
+            }
+          </div>
+          <div class="muted mono meta-line">
+            Category: {{ d.document.category_name }} · Active: {{ activeVersionLabel() }} ·
+            {{ versions().length }} version{{ versions().length === 1 ? '' : 's' }}
+          </div>
+        </div>
+      }
+    </div>
+
+    @if (detail(); as d) {
+      <div class="head-actions">
+        <select
+          class="select cat-select"
+          [ngModel]="d.document.category_id"
+          (ngModelChange)="moveCategory($event)"
+          aria-label="Move document category"
+        >
+          @for (cat of catService.categories(); track cat.id) {
+            <option [value]="cat.id">{{ cat.name }}</option>
+          }
+        </select>
+        <button type="button" class="btn btn-primary" (click)="showNewVersion.set(!showNewVersion())">
+          <span class="material-symbols-outlined">upload</span>
+          <span>Upload New Version</span>
+        </button>
+      </div>
+    }
+  </header>
+
+  @if (errorMsg()) {
+    <div class="alert-error">
+      <span class="material-symbols-outlined">error</span>
+      <span>{{ errorMsg() }}</span>
+    </div>
+  }
+  @if (successMsg()) {
+    <div class="alert-success">
+      <span class="material-symbols-outlined">check_circle</span>
+      <span>{{ successMsg() }}</span>
+    </div>
+  }
+
+  @if (showNewVersion()) {
+    <section class="card upload-panel">
+      <h3>Upload a new version (non-blocking)</h3>
+      <p class="muted upload-hint">
+        Your currently active version stays searchable in Chat while the new version indexes in the background.
+      </p>
+      <div class="upload-row">
+        <input class="input" type="file" accept=".pdf,.docx,.txt,.md,.markdown" (change)="onFileSelected($event)" />
+        <button type="button" class="btn btn-primary" [disabled]="!selectedFile || uploading()" (click)="uploadVersion()">
+          {{ uploading() ? 'Uploading...' : 'Start Indexing' }}
+        </button>
+      </div>
+    </section>
+  }
+
+  @if (citationPage() || citationHeading() || citationChunkId()) {
+    <div class="alert-success">
+      <span class="material-symbols-outlined">bookmark</span>
+      <span>
+        Jumped from citation
+        @if (citationPage()) { · <strong class="mono">page {{ citationPage() }}</strong> }
+        @if (citationHeading()) { · <strong>{{ citationHeading() }}</strong> }
+      </span>
+    </div>
+  }
+
+  <div class="split-grid">
+    <section class="card preview-card">
+      <div class="preview-bar">
+        <div class="tabs">
+          <button type="button" class="tab-btn" [class.active]="activeTab() === 'preview'" (click)="activeTab.set('preview')">
+            Inline Preview
+          </button>
+          <button type="button" class="tab-btn" [class.active]="activeTab() === 'chunks'" (click)="switchToChunks()">
+            Indexed Chunks ({{ chunks().length }})
+          </button>
+        </div>
+        @if (selectedVersion(); as sv) {
+          <div class="preview-meta">
+            <span class="mono muted">v{{ sv.version_number }}</span>
+            <button type="button" class="btn btn-secondary btn-icon" title="Download version" (click)="downloadVersion(sv)">
+              <span class="material-symbols-outlined">download</span>
+            </button>
+          </div>
+        }
+      </div>
+
+      <div class="preview-body">
+        @if (activeTab() === 'preview') {
+          @if (previewLoading()) {
+            <div class="muted pad">Loading preview...</div>
+          } @else if (preview()?.kind === 'pdf' && pdfSafeUrl()) {
+            <iframe class="pdf-frame" [src]="pdfSafeUrl()!" title="PDF Preview"></iframe>
+          } @else if (preview()?.kind === 'markdown') {
+            <div class="pad md-body" [innerHTML]="preview()!.content || '' | safeMarkdown"></div>
+          } @else if (preview()?.kind === 'text') {
+            <pre class="pad text-pre">{{ preview()!.content }}</pre>
+          } @else {
+            <div class="muted pad">Select a version to preview.</div>
+          }
+        } @else {
+          @if (chunks().length === 0) {
+            <div class="muted pad">No indexed chunks available for this version yet.</div>
+          } @else {
+            <div class="chunks-list">
+              @for (ch of chunks(); track ch.id) {
+                <article
+                  class="chunk-item"
+                  [class.highlighted]="ch.id === citationChunkId()"
+                  [id]="'chunk-' + ch.id"
+                >
+                  <div class="chunk-head mono muted">
+                    <span>#{{ ch.chunk_index + 1 }}</span>
+                    @if (ch.metadata_json.page) { <span>p. {{ ch.metadata_json.page }}</span> }
+                    @if (ch.metadata_json.heading) { <span>{{ ch.metadata_json.heading }}</span> }
+                    @if (ch.id === citationChunkId()) {
+                      <span class="badge badge-primary">Cited</span>
+                    }
+                  </div>
+                  <p class="chunk-text">{{ ch.content }}</p>
+                </article>
+              }
+            </div>
+          }
+        }
+      </div>
+    </section>
+
+    <section class="card versions-card">
+      <div class="versions-head">
+        <h2>Version History</h2>
+        <span class="muted mono">{{ versions().length }} total</span>
+      </div>
+
+      <div class="version-list">
+        @for (v of versions(); track v.id) {
+          <div class="version-row" [class.selected]="selectedVersionId() === v.id" (click)="selectVersion(v)">
+            <div class="v-top">
+              <span class="mono v-num">v{{ v.version_number }}</span>
+              @if (v.status === 'active') {
+                <span class="badge badge-primary">Active</span>
+              } @else if (v.status === 'processing') {
+                <span class="badge badge-warning">Processing</span>
+              } @else if (v.status === 'failed') {
+                <span class="badge badge-error">Failed</span>
+              } @else {
+                <span class="badge badge-neutral">Inactive</span>
+              }
+            </div>
+            <div class="v-file truncate">{{ v.original_filename }}</div>
+            <div class="mono muted v-meta">
+              {{ fmtBytes(v.size_bytes) }} · {{ v.chunk_count }} chunks · {{ v.created_at.slice(0, 10) }}
+            </div>
+            @if (v.error_message) {
+              <div class="v-err">{{ v.error_message }}</div>
+            }
+            <div class="v-actions" (click)="$event.stopPropagation()">
+              <button type="button" class="btn btn-secondary" (click)="selectVersion(v)">Preview</button>
+              <button type="button" class="btn btn-secondary" (click)="downloadVersion(v)">Download</button>
+              @if (v.status === 'failed') {
+                <button type="button" class="btn btn-warning" (click)="retryLatest()">Retry</button>
+              }
+            </div>
+          </div>
+        }
+      </div>
+
+      @if (detail(); as d) {
+        <div class="lifecycle-box">
+          <button type="button" class="btn btn-secondary" (click)="toggleActive()">
+            <span class="material-symbols-outlined">{{ d.document.is_active ? 'visibility_off' : 'visibility' }}</span>
+            <span>{{ d.document.is_active ? 'Soft Deactivate' : 'Reactivate' }}</span>
+          </button>
+          <button type="button" class="btn btn-danger" (click)="purgeDocument()">
+            <span class="material-symbols-outlined">delete_forever</span>
+            <span>Hard Purge</span>
+          </button>
+        </div>
+      }
+    </section>
+  </div>
+</div>

@@ -1,0 +1,99 @@
+<div class="page-wrap">
+  <header class="page-head">
+    <div>
+      <h1>Categories</h1>
+      <p class="muted">Organize workspace documents for scoped RAG retrieval.</p>
+    </div>
+  </header>
+
+  @if (errorMsg()) {
+    <div class="alert-error">
+      <span class="material-symbols-outlined">error</span>
+      <span>{{ errorMsg() }}</span>
+    </div>
+  }
+
+  <form class="card create-bar" (ngSubmit)="create()">
+    <input
+      class="input"
+      type="text"
+      name="newName"
+      [(ngModel)]="newName"
+      maxlength="100"
+      placeholder="New category name (max 100 chars)"
+      required
+    />
+    <button type="submit" class="btn btn-primary" [disabled]="!newName.trim()">
+      <span class="material-symbols-outlined">add</span>
+      <span>Create Category</span>
+    </button>
+  </form>
+
+  <section class="card table-card">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Name</th>
+          <th>Documents</th>
+          <th>Status</th>
+          <th class="right">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (c of catService.categories(); track c.id) {
+          <tr>
+            <td>
+              @if (editingId() === c.id) {
+                <input
+                  class="input inline-edit"
+                  type="text"
+                  [(ngModel)]="editingName"
+                  maxlength="100"
+                  (keydown.enter)="saveRename(c)"
+                  (keydown.escape)="editingId.set(null)"
+                />
+              } @else {
+                <span class="cat-name">{{ c.name }}</span>
+                @if (c.is_default) {
+                  <span class="badge badge-primary protected-badge">Protected</span>
+                }
+              }
+            </td>
+            <td class="mono">{{ c.document_count }}</td>
+            <td>
+              <span class="badge" [class.badge-primary]="c.is_active" [class.badge-neutral]="!c.is_active">
+                {{ c.is_active ? 'Active' : 'Inactive' }}
+              </span>
+            </td>
+            <td class="right actions-cell">
+              @if (!c.is_default) {
+                @if (editingId() === c.id) {
+                  <button type="button" class="btn btn-primary btn-icon" (click)="saveRename(c)">
+                    <span class="material-symbols-outlined">check</span>
+                  </button>
+                } @else {
+                  <button type="button" class="btn btn-secondary btn-icon" title="Rename" (click)="startRename(c)">
+                    <span class="material-symbols-outlined">edit</span>
+                  </button>
+                }
+                <button
+                  type="button"
+                  class="btn btn-secondary btn-icon"
+                  [title]="c.is_active ? 'Deactivate' : 'Reactivate'"
+                  (click)="toggle(c)"
+                >
+                  <span class="material-symbols-outlined">{{ c.is_active ? 'pause_circle' : 'play_circle' }}</span>
+                </button>
+                <button type="button" class="btn btn-danger btn-icon" title="Delete" (click)="remove(c)">
+                  <span class="material-symbols-outlined">delete</span>
+                </button>
+              } @else {
+                <span class="muted mono locked-lbl">Locked</span>
+              }
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </section>
+</div>

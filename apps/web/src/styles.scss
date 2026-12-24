@@ -1,6 +1,6 @@
 /* =============================================================================
  * Quillion — Stitch Design System Tokens (DESIGN.md)
- * Default Dark Theme (neutral charcoal, zero bluish tint) + Light Theme
+ * Dark Theme Only (neutral charcoal, zero bluish tint)
  * ============================================================================= */
 
 :root {
@@ -36,30 +36,6 @@
   --q-radius-md: 8px;
   --q-radius-lg: 12px;
   --q-radius-xl: 16px;
-}
-
-[data-theme='light'] {
-  --q-bg-base: #fafaf9;
-  --q-bg-surface: #f4f4f2;
-  --q-bg-elevated: #ffffff;
-  --q-border: #e4e4e0;
-  --q-text-primary: #1f1f1e;
-  --q-text-muted: #575753;
-
-  --q-primary: #047857;
-  --q-on-primary: #ffffff;
-  --q-primary-container: #d1fae5;
-  --q-on-primary-container: #064e3b;
-
-  --q-warning: #b45309;
-  --q-on-warning: #ffffff;
-  --q-warning-container: #fef3c7;
-  --q-on-warning-container: #78350f;
-
-  --q-error: #b91c1c;
-  --q-on-error: #ffffff;
-  --q-error-container: #fee2e2;
-  --q-on-error-container: #7f1d1d;
 }
 
 *,
@@ -297,6 +273,59 @@ textarea {
 
 .muted {
   color: var(--q-text-muted);
+}
+
+/* Safe Markdown rendering in Chat & Document Preview */
+.md-body {
+  .md-p {
+    margin: 0 0 10px;
+    &:last-child {
+      margin-bottom: 0;
+    }
+  }
+  .md-h {
+    margin: 14px 0 6px;
+    font-family: var(--q-font-display);
+    color: var(--q-text-primary);
+  }
+  .md-list {
+    margin: 6px 0 10px 20px;
+    padding: 0;
+    li {
+      margin-bottom: 4px;
+    }
+  }
+  .md-bq {
+    margin: 8px 0;
+    padding: 6px 12px;
+    border-left: 3px solid var(--q-primary);
+    background: var(--q-bg-elevated);
+    color: var(--q-text-muted);
+    border-radius: 0 var(--q-radius) var(--q-radius) 0;
+  }
+  .md-code {
+    font-family: var(--q-font-mono);
+    font-size: 12.5px;
+    background: var(--q-bg-elevated);
+    border: 1px solid var(--q-border);
+    padding: 1px 5px;
+    border-radius: 4px;
+  }
+  .md-pre {
+    margin: 10px 0;
+    padding: 12px 14px;
+    background: var(--q-bg-surface);
+    border: 1px solid var(--q-border);
+    border-radius: var(--q-radius-md);
+    overflow-x: auto;
+    font-family: var(--q-font-mono);
+    font-size: 12.5px;
+    line-height: 19px;
+  }
+  .md-link {
+    color: var(--q-primary);
+    text-decoration: underline;
+  }
 }
 
 /* Custom subtle scrollbars */

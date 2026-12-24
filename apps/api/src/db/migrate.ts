@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
-import { getEnv } from '../env.js';
+import { getEnv } from '../config/env.js';
 
 const { Client } = pg;
 

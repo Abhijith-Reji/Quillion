@@ -1,0 +1,78 @@
+.page-wrap {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 28px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.page-head {
+  h1 {
+    font-size: 24px;
+  }
+  p {
+    margin: 4px 0 0;
+    font-size: 13px;
+  }
+}
+
+.create-bar {
+  padding: 16px;
+  display: flex;
+  gap: 10px;
+}
+
+.table-card {
+  overflow-x: auto;
+}
+
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+
+  th,
+  td {
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--q-border);
+    text-align: left;
+  }
+
+  th {
+    color: var(--q-text-muted);
+    font-size: 12px;
+    font-weight: 500;
+  }
+
+  tr:last-child td {
+    border-bottom: none;
+  }
+}
+
+.right {
+  text-align: right;
+}
+
+.actions-cell {
+  display: flex;
+  gap: 6px;
+  justify-content: flex-end;
+}
+
+.cat-name {
+  font-weight: 500;
+}
+
+.protected-badge {
+  margin-left: 8px;
+}
+
+.locked-lbl {
+  font-size: 11px;
+}
+
+.inline-edit {
+  max-width: 240px;
+  padding: 4px 8px;
+}

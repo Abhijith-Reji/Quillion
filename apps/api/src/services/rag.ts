@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises';
 import crypto from 'node:crypto';
 import { withSystemTx, withTenantTx } from '../db/pool.js';
-import { getEnv } from '../env.js';
+import { getEnv } from '../config/env.js';
 import { detectFileExtension } from '../lib/crypto.js';
 import { extractAndChunkDocument } from './chunker.js';
 import { generateEmbeddings } from './ollama.js';

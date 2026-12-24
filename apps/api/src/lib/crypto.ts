@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { getEnv, readSecretFile } from '../env.js';
+import { getEnv, readSecretFile } from '../config/env.js';
 
 export function sha256Hex(input: string | Buffer): string {
   return crypto.createHash('sha256').update(input).digest('hex');

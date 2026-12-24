@@ -19,10 +19,10 @@ secrets/
 *.crt
 !infra/scripts/
 
-# Runtime data, local models & uploads
-data/
-uploads/
-ollama-models/
+# Runtime data, local models & uploads (anchored to repo root so features/*/data/ is tracked!)
+/data/
+/uploads/
+/ollama-models/
 *.log
 *.tmp
 *.bak

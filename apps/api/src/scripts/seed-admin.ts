@@ -1,5 +1,5 @@
 import argon2 from 'argon2';
-import { getEnv } from '../env.js';
+import { getEnv } from '../config/env.js';
 import { closePool, withSystemTx } from '../db/pool.js';
 
 async function main(): Promise<void> {

@@ -1,0 +1,158 @@
+.page-wrap {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 28px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.page-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+
+  h1 {
+    font-size: 24px;
+  }
+
+  p {
+    margin: 4px 0 0;
+    font-size: 13px;
+  }
+}
+
+.upload-card {
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.upload-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+}
+
+.upload-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.toolbar-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  flex: 1;
+}
+
+.search-input {
+  max-width: 280px;
+}
+
+.filter-select {
+  width: auto;
+  min-width: 145px;
+  font-size: 13px;
+}
+
+.chips {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.chip {
+  text-transform: capitalize;
+  padding: 5px 12px;
+  border-radius: 9999px;
+  border: 1px solid var(--q-border);
+  background: var(--q-bg-surface);
+  color: var(--q-text-muted);
+  cursor: pointer;
+  font-size: 12px;
+
+  &.active {
+    background: var(--q-primary-container);
+    color: var(--q-on-primary-container);
+    border-color: var(--q-primary);
+  }
+}
+
+.table-card {
+  overflow-x: auto;
+}
+
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+
+  th,
+  td {
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--q-border);
+    text-align: left;
+  }
+
+  th {
+    color: var(--q-text-muted);
+    font-size: 12px;
+    font-weight: 500;
+  }
+
+  tr:last-child td {
+    border-bottom: none;
+  }
+}
+
+.right {
+  text-align: right;
+}
+
+.actions-cell {
+  white-space: nowrap;
+  display: flex;
+  gap: 6px;
+  justify-content: flex-end;
+}
+
+.doc-title-link {
+  font-weight: 500;
+  transition: color 120ms ease-out;
+
+  &:hover {
+    color: var(--q-primary);
+  }
+}
+
+.doc-sub {
+  font-size: 11px;
+}
+
+.err-hint {
+  font-size: 11px;
+  color: var(--q-error);
+  max-width: 240px;
+  margin-top: 4px;
+}
+
+.empty-row {
+  padding: 36px;
+  text-align: center;
+}

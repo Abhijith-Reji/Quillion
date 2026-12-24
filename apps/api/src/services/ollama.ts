@@ -1,6 +1,6 @@
 import { withSystemTx } from '../db/pool.js';
-import { getEnv } from '../env.js';
-import { decryptSecret } from './crypto-bridge.js';
+import { getEnv } from '../config/env.js';
+import { decryptSecret } from '../lib/crypto.js';
 import { validateAiEndpointUrl } from '../lib/ssrf.js';
 import { ApiError } from '../lib/errors.js';
 

@@ -30,11 +30,11 @@ This file tracks all baseline features, additions, and spec changes outside the 
 | F-07 | Filtered Hybrid RAG (iterative HNSW + GIN FTS + RRF) with cosine similarity no-evidence guard | Phase 1 | `RagChat.html` | Done (Code & Build) | Single PG transaction (`SET LOCAL hnsw.*` + RLS). Fixed "not found" reply skips LLM. |
 | F-08 | Unbuffered `fetch` SSE chat streaming with citations, follow-up query rewriting & explicit `num_ctx` | Phase 1 | `RagChat.html` | Done (Code & Build) | Uses `AbortController` (Stop Streaming) + single `401` Web-Locks refresh retry. |
 | F-09 | **Sidebar Chat History** (select/resume session, hover **Rename** inline, hover **Delete**) | Phase 1 | `RagChat.html` (`Recent Chats` sidebar) + `ChatHistory.html` | Done (Code & Build) | Uses `conversations` + `messages` tables (`GET/PATCH/DELETE /api/conversations`). |
-| F-10 | Non-blocking document versioning (`v1` stays searchable while `v2` indexes) | Phase 2 | `DocumentDetail.html` | Planned (Phase 2) | Atomic active version flip inside one DB transaction. |
-| F-11 | Inline document preview (PDF HTTP `Range`, sanitized MD/TXT/DOCX) + citation deep-linking | Phase 2 | `DocumentDetail.html` | Planned (Phase 2) | Sandboxed CSP + `X-Content-Type-Options: nosniff`. |
-| F-12 | Category CRUD + protected `General` + transactional chunk `category_id` sync | Phase 1 (basic) / Phase 2 (full) | `Categories.html` | Done (Code & Build) | Case-insensitive unique index `(tenant_id, user_id, LOWER(name))`. |
+| F-10 | Non-blocking document versioning (`v1` stays searchable while `v2` indexes) | Phase 2 | `DocumentDetail.html` | Done (Code & Build) | Version history, upload new version, retry failed version on `/documents/:id`. |
+| F-11 | Inline document preview (PDF HTTP `Range`, sanitized MD/TXT/DOCX) + citation deep-linking | Phase 2 | `DocumentDetail.html` | Done (Code & Build) | `/preview` + `/chunks` endpoints, PDF `#page=N`, highlighted cited chunk tab, download button. |
+| F-12 | Category CRUD + protected `General` + transactional chunk `category_id` sync | Phase 1 (basic) / Phase 2 (full) | `Categories.html` | Done (Code & Build) | Case-insensitive unique index `(tenant_id, user_id, LOWER(name))`; move category dropdown on `/documents/:id`. |
 | F-13 | Soft deactivate & transactional hard purge via `file_cleanup_outbox` | Phase 2 | `DocumentsLibrary.html` | Done (Code & Build) | Decrements `users.storage_used_bytes` atomically; background sweeper removes files. |
-| F-14 | Profile, password change, active sessions revoke, chat history export | Phase 2 | `ProfileSecurity.html` | Partial (Profile/Pwd/Sessions Done; Export Phase 2) | Shared via `CurrentUserService` (`GET /api/me`). |
+| F-14 | Profile, password change, active sessions revoke, chat history export | Phase 2 | `ProfileSecurity.html` | Done (Code & Build) | Export JSON/Markdown via `GET /api/conversations/export?format=json|md`. |
 | F-15 | 25–30 question retrieval `eval/` harness (Hit Rate@5, MRR) & p50/p95 benchmarks | Phase 3 | N/A | Planned (Phase 3) | Includes 5 negative ("not found") questions. |
 | F-16 | Nightly backup (`pg_dump` + uploads sync), JWT key rotation & GitHub Actions CI | Phase 3 | N/A | Planned (Phase 3) | Public-repo safe CI (no self-hosted runner). |
 | F-17 | Organization / Team mode, OCR for scanned PDFs, Electron desktop wrapper | Phase 4 | — | Deferred | Post-v1 roadmap. |
@@ -42,6 +42,28 @@ This file tracks all baseline features, additions, and spec changes outside the 
 ---
 
 ## Change Log
+
+### 2026-12-24 — Module Symmetry, Docs Cleanup & API Reference
+- Extracted `apps/api/src/modules/chat/chat.service.ts` so all 7 backend modules follow `<domain>.{routes,schemas,service}.ts`.
+- Removed duplicate `Docs/assets/` folder; `README.md` now references the Angular app's brand SVGs directly under `apps/web/public/assets/brand/`.
+- Added inline helper note under Admin Settings API key clarifying it sends `Authorization: Bearer <key>` to an allowlisted Ollama-compatible endpoint.
+- Added [Docs/ARCHITECTURE.md](./ARCHITECTURE.md) and [Docs/API.md](./API.md) for GitHub-readable technical documentation.
+
+### 2026-12-24 — Architecture Refactor, Dark-Mode Only & Status Pill Removal
+- **Backend (`apps/api/src/`):** Refactored flat `routes/` into domain modules (`modules/<domain>/<domain>.{routes,schemas,service}.ts`), moved `env.ts` → `config/env.ts`, and removed redundant `services/crypto-bridge.ts`.
+- **Frontend (`apps/web/src/app/`):**
+  - Split every Angular component (`shell`, `auth`, `chat`, `history`, `documents`, `document-detail`, `categories`, `settings`, `profile`) into separate `.ts`, `.html`, and `.scss` files (`templateUrl`, `styleUrl`).
+  - Added dedicated feature `data/` API services (`DocumentsApiService`, `CategoriesApiService`, `SettingsApiService`, `ProfileApiService`) so page components stay thin with zero direct `HttpClient` calls.
+  - **Removed light mode** (`ThemeService`, `[data-theme='light']` tokens, theme toggles) — Quillion UI is **dark-mode only** for now.
+  - **Removed sidebar `HTTPS LAN · Ollama Online` status pill** and its `/api/health` fetch from the shell.
+
+### 2026-12-24 — Phase 2 Complete (Preview, Versioning, Chat History Page, Safe Markdown & Export)
+- Added `GET /api/documents/:id/versions/:versionId/preview` (PDF/MD/TXT/DOCX), `GET /api/documents/:id/versions/:versionId/chunks`, and `?download=1` on `/file`.
+- Added `GET /api/conversations/export?format=json|md` (RLS-scoped personal export).
+- Added `/documents/:id` (`DocumentDetailPage`) matching Stitch `DocumentDetail.html` with inline preview, citation deep-linking (`?version=&page=&heading=&chunk=`), non-blocking version history, Upload New Version, retry, category move (chunk sync), deactivate, and hard purge.
+- Added `/history` (`HistoryPage`) matching Stitch `ChatHistory.html` with live search, pin/unpin, rename, and delete.
+- Added `SafeMarkdownPipe` (escapes HTML first, defense-in-depth with Angular sanitization) + Pin/Unpin + Regenerate in `/chat`, plus Export JSON/MD in `/profile`.
+- Upgraded `/documents` with category filter, sort selector, and links to `/documents/:id`.
 
 ### 2026-12-24 — Sidebar Chat History (Select, Hover Rename & Delete)
 - **Source:** User update + Stitch `RagChat.html` / `ChatHistory.html`.

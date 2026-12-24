@@ -1,0 +1,121 @@
+<div class="page-wrap">
+  <header class="page-head">
+    <h1>Profile &amp; Security</h1>
+    <p class="muted">Manage your display name, password, storage quota, and active sessions.</p>
+  </header>
+
+  @if (errorMsg()) {
+    <div class="alert-error">
+      <span class="material-symbols-outlined">error</span>
+      <span>{{ errorMsg() }}</span>
+    </div>
+  }
+  @if (successMsg()) {
+    <div class="alert-success">
+      <span class="material-symbols-outlined">check_circle</span>
+      <span>{{ successMsg() }}</span>
+    </div>
+  }
+
+  @if (userService.profile(); as p) {
+    <section class="card section-card">
+      <div class="card-head">
+        <h2>Account Overview</h2>
+        <span class="badge" [class.badge-warning]="p.role === 'admin'" [class.badge-primary]="p.role !== 'admin'">
+          {{ p.role }}
+        </span>
+      </div>
+      <div class="grid-2">
+        <label class="field-label">
+          Display Name
+          <input class="input" type="text" [(ngModel)]="displayName" />
+        </label>
+        <label class="field-label">
+          Email
+          <input class="input mono" type="email" [value]="p.email" disabled />
+        </label>
+      </div>
+      <div class="quota-box">
+        <div class="quota-row">
+          <span>Storage Quota</span>
+          <span class="mono">
+            {{ fmtBytes(p.storage_used_bytes) }} / {{ fmtBytes(p.storage_quota_bytes) }} ({{ p.document_count ?? 0 }} docs)
+          </span>
+        </div>
+        <div class="bar"><div class="fill" [style.width.%]="userService.storagePercent()"></div></div>
+      </div>
+      <div class="card-foot">
+        <button type="button" class="btn btn-primary" (click)="saveName()">Save Name</button>
+      </div>
+    </section>
+
+    <section class="card section-card">
+      <h2>Change Password</h2>
+      <div class="grid-2">
+        <label class="field-label">
+          Current Password
+          <input class="input" type="password" [(ngModel)]="currentPassword" />
+        </label>
+        <label class="field-label">
+          New Password (8–72 chars)
+          <input class="input" type="password" [(ngModel)]="newPassword" />
+        </label>
+      </div>
+      <div class="card-foot">
+        <button type="button" class="btn btn-secondary" (click)="changePassword()">Update Password</button>
+      </div>
+    </section>
+
+    <section class="card section-card">
+      <div class="card-head wrap">
+        <div>
+          <h2>Export Chat History</h2>
+          <p class="muted export-sub">Download all of your conversations, messages, and citations locally.</p>
+        </div>
+        <div class="export-actions">
+          <button type="button" class="btn btn-secondary" (click)="exportHistory('json')">
+            <span class="material-symbols-outlined">download</span>
+            <span>Export JSON</span>
+          </button>
+          <button type="button" class="btn btn-secondary" (click)="exportHistory('md')">
+            <span class="material-symbols-outlined">description</span>
+            <span>Export Markdown</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <section class="card section-card">
+      <h2>Active Sessions</h2>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Session</th>
+              <th>IP Address</th>
+              <th>Last Used</th>
+              <th class="right">Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (s of p.sessions || []; track s.id) {
+              <tr>
+                <td>
+                  <div class="ua-text">{{ s.user_agent || 'Browser session' }}</div>
+                  @if (s.id === p.current_session_id) {
+                    <span class="badge badge-primary">Current</span>
+                  }
+                </td>
+                <td class="mono">{{ s.ip_address || '—' }}</td>
+                <td class="mono">{{ s.last_used_at.slice(0, 19).replace('T', ' ') }}</td>
+                <td class="right">
+                  <button type="button" class="btn btn-danger" (click)="revoke(s.id)">Revoke</button>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+  }
+</div>

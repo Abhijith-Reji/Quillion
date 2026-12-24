@@ -1,0 +1,160 @@
+<div class="chat-layout">
+  <header class="chat-header">
+    <div class="head-left">
+      <h1>{{ activeTitle() }}</h1>
+      @if (lastRetrievalMs() !== null) {
+        <span class="badge badge-neutral mono">retrieval {{ lastRetrievalMs() }} ms</span>
+      }
+      @if (convService.activeConversationId()) {
+        <button
+          type="button"
+          class="btn btn-ghost btn-icon"
+          [title]="activePinned() ? 'Unpin conversation' : 'Pin conversation'"
+          (click)="togglePin()"
+        >
+          <span class="material-symbols-outlined" [class.pinned-icon]="activePinned()">push_pin</span>
+        </button>
+      }
+    </div>
+    <div class="head-right">
+      <label class="scope-wrap">
+        <span class="material-symbols-outlined scope-icon">filter_list</span>
+        <select class="select scope-select" [(ngModel)]="selectedCategoryId" aria-label="Scope by category">
+          <option value="">All categories</option>
+          @for (cat of catService.categories(); track cat.id) {
+            @if (cat.is_active) {
+              <option [value]="cat.id">{{ cat.name }} ({{ cat.document_count }})</option>
+            }
+          }
+        </select>
+      </label>
+    </div>
+  </header>
+
+  <section class="messages-scroll">
+    <div class="messages-inner">
+      @if (messages().length === 0 && !loadingThread()) {
+        <div class="empty-state">
+          <img src="/assets/brand/quillion-app-icon.svg" alt="Quillion" class="empty-icon" />
+          <h2>Ask your local knowledge base</h2>
+          <p class="muted">
+            Every answer is grounded strictly in your indexed PDF, DOCX, Markdown, and TXT documents—with
+            citations and zero cloud traffic.
+          </p>
+          <div class="starter-row">
+            <button
+              type="button"
+              class="btn btn-secondary"
+              (click)="usePrompt('Summarize the key points from my uploaded documents.')"
+            >
+              Summarize uploaded docs
+            </button>
+            <button
+              type="button"
+              class="btn btn-secondary"
+              (click)="usePrompt('What action items or decisions are mentioned?')"
+            >
+              List key action items
+            </button>
+          </div>
+        </div>
+      }
+
+      @if (errorMsg()) {
+        <div class="alert-error">
+          <span class="material-symbols-outlined">error</span>
+          <span>{{ errorMsg() }}</span>
+        </div>
+      }
+
+      @for (msg of messages(); track msg.id; let isLast = $last) {
+        <article class="msg-block" [class.user]="msg.role === 'user'">
+          <div class="msg-avatar">
+            <span class="material-symbols-outlined">
+              {{ msg.role === 'user' ? 'person' : 'auto_awesome' }}
+            </span>
+          </div>
+          <div class="msg-body">
+            <div class="msg-meta">
+              <span class="msg-author">{{ msg.role === 'user' ? 'You' : 'Quillion' }}</span>
+              @if (msg.role === 'assistant' && !msg.streaming && msg.content) {
+                <div class="msg-actions">
+                  @if (isLast && !streaming()) {
+                    <button type="button" class="action-btn" (click)="regenerate()" title="Regenerate answer">
+                      <span class="material-symbols-outlined">refresh</span>
+                      <span>Regenerate</span>
+                    </button>
+                  }
+                  <button type="button" class="action-btn" (click)="copyText(msg.content)" title="Copy Markdown">
+                    <span class="material-symbols-outlined">content_copy</span>
+                    <span>Copy</span>
+                  </button>
+                </div>
+              }
+            </div>
+
+            @if (msg.role === 'assistant') {
+              <div
+                class="msg-content md-body"
+                [class.streaming]="msg.streaming"
+                [innerHTML]="msg.content | safeMarkdown"
+              ></div>
+            } @else {
+              <div class="msg-content user-plain">{{ msg.content }}</div>
+            }
+
+            @if (msg.role === 'assistant' && msg.citations_json && msg.citations_json.length > 0) {
+              <div class="citations-grid">
+                @for (src of msg.citations_json; track src.chunk_id; let idx = $index) {
+                  <a
+                    [routerLink]="['/documents', src.document_id]"
+                    [queryParams]="citationParams(src)"
+                    class="citation-card"
+                  >
+                    <div class="cit-top">
+                      <span class="mono cit-idx">[{{ idx + 1 }}]</span>
+                      <span class="cit-title truncate">{{ src.title }}</span>
+                      @if (src.page) {
+                        <span class="badge badge-neutral mono">p. {{ src.page }}</span>
+                      } @else if (src.heading) {
+                        <span class="badge badge-neutral truncate">{{ src.heading }}</span>
+                      }
+                    </div>
+                    <p class="cit-snippet muted">{{ src.snippet }}</p>
+                  </a>
+                }
+              </div>
+            }
+          </div>
+        </article>
+      }
+    </div>
+  </section>
+
+  <footer class="composer-bar">
+    <form class="composer-inner" (ngSubmit)="send()">
+      <textarea
+        class="textarea composer-input"
+        rows="2"
+        name="prompt"
+        [(ngModel)]="promptText"
+        (keydown)="onKeyDown($event)"
+        [disabled]="streaming()"
+        placeholder="Ask a question grounded in your documents... (Enter to send, Shift+Enter for newline)"
+      ></textarea>
+      <div class="composer-actions">
+        @if (streaming()) {
+          <button type="button" class="btn btn-warning" (click)="stopStreaming()">
+            <span class="material-symbols-outlined">stop_circle</span>
+            <span>Stop</span>
+          </button>
+        } @else {
+          <button type="submit" class="btn btn-primary" [disabled]="!promptText.trim()">
+            <span class="material-symbols-outlined">send</span>
+            <span>Send</span>
+          </button>
+        }
+      </div>
+    </form>
+  </footer>
+</div>
