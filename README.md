@@ -13,6 +13,27 @@ Self-hosted, privacy-first RAG (Retrieval-Augmented Generation) knowledge assist
 
 ---
 
+## Screenshots
+
+### Grounded RAG Chat & Citations
+![Quillion RAG Chat](./Docs/screenshots/chat.png)
+
+| Document Preview & Versioning | Security, Auto-Logout & Sessions |
+| :---: | :---: |
+| ![Inline PDF Preview](./Docs/screenshots/document-preview.png) | ![Security & Auto-Logout](./Docs/screenshots/security-auto-logout.png) |
+| **Document Upload Modal** | **Authentication & Workspace Creation** |
+| ![Upload Modal](./Docs/screenshots/upload-modal.jpg) | ![Create Account](./Docs/screenshots/auth.png) |
+
+<details>
+<summary><b>Admin — User Storage Overview</b></summary>
+<br />
+
+![Admin User Storage](./Docs/screenshots/admin-storage.png)
+
+</details>
+
+---
+
 ## Quick Start (Docker Compose)
 
 1. **Generate secrets & configure environment**
