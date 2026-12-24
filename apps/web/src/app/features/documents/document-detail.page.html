@@ -1,9 +1,6 @@
 <div class="page-wrap">
   <header class="detail-head">
     <div class="head-left">
-      <a routerLink="/documents" class="btn btn-secondary btn-icon" title="Back to Documents Library">
-        <span class="material-symbols-outlined">arrow_back</span>
-      </a>
       @if (detail(); as d) {
         <div class="title-col">
           <div class="title-row">
@@ -26,16 +23,13 @@
 
     @if (detail(); as d) {
       <div class="head-actions">
-        <select
-          class="select cat-select"
-          [ngModel]="d.document.category_id"
-          (ngModelChange)="moveCategory($event)"
-          aria-label="Move document category"
-        >
-          @for (cat of catService.categories(); track cat.id) {
-            <option [value]="cat.id">{{ cat.name }}</option>
-          }
-        </select>
+        <app-select
+          [options]="categoryOptions()"
+          [value]="d.document.category_id"
+          (valueChange)="moveCategory($event)"
+          menuAlign="right"
+          ariaLabel="Move document category"
+        />
         <button type="button" class="btn btn-primary" (click)="showNewVersion.set(!showNewVersion())">
           <span class="material-symbols-outlined">upload</span>
           <span>Upload New Version</span>
@@ -64,9 +58,19 @@
         Your currently active version stays searchable in Chat while the new version indexes in the background.
       </p>
       <div class="upload-row">
-        <input class="input" type="file" accept=".pdf,.docx,.txt,.md,.markdown" (change)="onFileSelected($event)" />
+        <input
+          #verPicker
+          type="file"
+          class="hidden-file"
+          accept=".pdf,.docx,.txt,.md,.markdown"
+          (change)="onFileSelected($event)"
+        />
+        <button type="button" class="file-picker-btn" (click)="verPicker.click()">
+          <span class="material-symbols-outlined">attach_file</span>
+          <span class="truncate">{{ selectedFile ? selectedFile.name + ' (' + fmtBytes(selectedFile.size) + ')' : 'Choose PDF, DOCX, TXT, or Markdown file...' }}</span>
+        </button>
         <button type="button" class="btn btn-primary" [disabled]="!selectedFile || uploading()" (click)="uploadVersion()">
-          {{ uploading() ? 'Uploading...' : 'Start Indexing' }}
+          {{ uploading() ? 'Uploading...' : 'Upload' }}
         </button>
       </div>
     </section>
@@ -97,6 +101,11 @@
         @if (selectedVersion(); as sv) {
           <div class="preview-meta">
             <span class="mono muted">v{{ sv.version_number }}</span>
+            @if (preview()?.kind === 'pdf' && pdfSafeUrl()) {
+              <button type="button" class="btn btn-secondary btn-icon" title="Open in new tab" (click)="openInNewTab()">
+                <span class="material-symbols-outlined">open_in_new</span>
+              </button>
+            }
             <button type="button" class="btn btn-secondary btn-icon" title="Download version" (click)="downloadVersion(sv)">
               <span class="material-symbols-outlined">download</span>
             </button>
@@ -104,7 +113,7 @@
         }
       </div>
 
-      <div class="preview-body">
+      <div class="preview-body" [class.pdf-mode]="activeTab() === 'preview' && preview()?.kind === 'pdf'">
         @if (activeTab() === 'preview') {
           @if (previewLoading()) {
             <div class="muted pad">Loading preview...</div>

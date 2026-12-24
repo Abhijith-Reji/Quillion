@@ -1,7 +1,7 @@
-import { Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
+import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { apiErrorMessage, formatBytes } from '../../core/api-error';
 import { CategoriesService } from '../../core/categories/categories.service';
 import {
@@ -12,13 +12,15 @@ import {
 } from '../../core/models';
 import { SafeMarkdownPipe } from '../../core/safe-markdown.pipe';
 import { CurrentUserService } from '../../core/user/current-user.service';
+import { ConfirmDialogService } from '../../shared/ui/confirm-dialog/confirm-dialog.service';
+import { SelectComponent, SelectOption } from '../../shared/ui/select/select.component';
 import { DocumentsApiService } from './data/documents-api.service';
 
 const MAX_UPLOAD_BYTES = 50 * 1024 * 1024;
 
 @Component({
   selector: 'app-document-detail-page',
-  imports: [FormsModule, RouterLink, SafeMarkdownPipe],
+  imports: [FormsModule, SafeMarkdownPipe, SelectComponent],
   templateUrl: './document-detail.page.html',
   styleUrl: './document-detail.page.scss',
 })
@@ -28,6 +30,7 @@ export class DocumentDetailPage implements OnInit, OnDestroy {
   private readonly router = inject(Router);
   private readonly sanitizer = inject(DomSanitizer);
   private readonly userService = inject(CurrentUserService);
+  private readonly confirmDialog = inject(ConfirmDialogService);
   readonly catService = inject(CategoriesService);
 
   readonly detail = signal<DocumentDetailResponse | null>(null);
@@ -47,6 +50,9 @@ export class DocumentDetailPage implements OnInit, OnDestroy {
   readonly citationPage = signal<number | null>(null);
   readonly citationHeading = signal<string | null>(null);
   readonly citationChunkId = signal<string | null>(null);
+  readonly categoryOptions = computed<SelectOption[]>(() =>
+    this.catService.categories().map((c) => ({ value: c.id, label: c.name })),
+  );
 
   selectedFile: File | null = null;
   private docId = '';
@@ -109,6 +115,8 @@ export class DocumentDetailPage implements OnInit, OnDestroy {
 
   private async loadDetail(preferredVersionId?: string, silent = false): Promise<void> {
     try {
+      const prevSelected = this.selectedVersion();
+      const prevStatus = prevSelected?.status;
       const res = await this.api.getDetail(this.docId);
       this.detail.set(res);
       this.versions.set(res.versions);
@@ -118,9 +126,15 @@ export class DocumentDetailPage implements OnInit, OnDestroy {
           ? preferredVersionId
           : res.document.active_version_id || res.versions[0]?.id;
 
-      if (targetId && !silent) {
-        const target = res.versions.find((v) => v.id === targetId);
-        if (target) await this.selectVersion(target);
+      if (!targetId) return;
+      const target = res.versions.find((v) => v.id === targetId);
+      if (!target) return;
+
+      const transitionedFromProcessing =
+        silent && prevSelected?.id === target.id && prevStatus === 'processing' && target.status !== 'processing';
+
+      if (!silent || transitionedFromProcessing) {
+        await this.selectVersion(target);
       }
     } catch (err) {
       if (!silent) this.errorMsg.set(apiErrorMessage(err, 'Document not found.'));
@@ -142,10 +156,15 @@ export class DocumentDetailPage implements OnInit, OnDestroy {
       this.preview.set(prev);
 
       if (prev.kind === 'pdf') {
-        const blob = await this.api.getFileBlob(this.docId, v.id, false);
-        const pageHash = this.citationPage() ? `#page=${this.citationPage()}` : '';
-        this.rawBlobUrl = URL.createObjectURL(blob);
-        this.pdfSafeUrl.set(this.sanitizer.bypassSecurityTrustResourceUrl(`${this.rawBlobUrl}${pageHash}`));
+        const rawBlob = await this.api.getFileBlob(this.docId, v.id, false);
+        const pdfBlob =
+          rawBlob.type === 'application/pdf' ? rawBlob : new Blob([rawBlob], { type: 'application/pdf' });
+        const hashParts = ['navpanes=0', 'view=FitH'];
+        if (this.citationPage()) hashParts.unshift(`page=${this.citationPage()}`);
+        this.rawBlobUrl = URL.createObjectURL(pdfBlob);
+        this.pdfSafeUrl.set(
+          this.sanitizer.bypassSecurityTrustResourceUrl(`${this.rawBlobUrl}#${hashParts.join('&')}`),
+        );
       }
 
       const chunkRes = await this.api.getChunks(this.docId, v.id);
@@ -167,6 +186,11 @@ export class DocumentDetailPage implements OnInit, OnDestroy {
     } catch {
       // Ignore silent refresh error
     }
+  }
+
+  openInNewTab(): void {
+    if (!this.rawBlobUrl) return;
+    window.open(this.rawBlobUrl, '_blank', 'noopener');
   }
 
   async downloadVersion(v: DocumentVersionRow): Promise<void> {
@@ -247,7 +271,14 @@ export class DocumentDetailPage implements OnInit, OnDestroy {
 
   async purgeDocument(): Promise<void> {
     const d = this.detail();
-    if (!d || !confirm(`Permanently purge "${d.document.title}" and all versions?`)) return;
+    if (!d) return;
+    const ok = await this.confirmDialog.confirm({
+      title: 'Purge document?',
+      message: `"${d.document.title}" and all of its versions and indexed chunks will be permanently deleted.`,
+      confirmLabel: 'Purge',
+      tone: 'danger',
+    });
+    if (!ok) return;
     try {
       await this.api.purge(this.docId);
       await Promise.all([this.userService.load(), this.catService.load()]);

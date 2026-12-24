@@ -10,9 +10,13 @@ function escapeHtml(raw: string): string {
 }
 
 function formatInline(escaped: string): string {
-  let s = escaped;
-  // Inline code
-  s = s.replace(/`([^`]+)`/g, '<code class="md-code">$1</code>');
+  // Tokenize inline code spans first so bold/italic/link regexes never mangle code contents
+  const inlineCodes: string[] = [];
+  let s = escaped.replace(/`([^`]+)`/g, (_m, code: string) => {
+    const idx = inlineCodes.length;
+    inlineCodes.push(`<code class="md-code">${code}</code>`);
+    return `@@INLINE_CODE_${idx}@@`;
+  });
   // Bold
   s = s.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
   // Italic (avoid matching inside words/URLs)
@@ -22,6 +26,8 @@ function formatInline(escaped: string): string {
     /\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g,
     '<a href="$2" target="_blank" rel="noopener noreferrer" class="md-link">$1</a>',
   );
+  // Restore inline code spans
+  s = s.replace(/@@INLINE_CODE_(\d+)@@/g, (_m, idx: string) => inlineCodes[Number(idx)] || '');
   return s;
 }
 

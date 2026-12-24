@@ -14,6 +14,8 @@ export interface InstanceAiConfigRow {
   embedding_dim: number;
   default_num_ctx: number;
   max_users: number;
+  auto_logout_enabled: boolean;
+  default_auto_logout_minutes: number;
   updated_at: string;
 }
 
@@ -143,6 +145,8 @@ export async function rewriteFollowUpQuery(
   history: Array<{ role: 'user' | 'assistant'; content: string }>,
   question: string,
   model?: string,
+  numCtx?: number,
+  signal?: AbortSignal,
 ): Promise<string> {
   if (history.length === 0) return question;
   const recent = history.slice(-4);
@@ -153,7 +157,11 @@ export async function rewriteFollowUpQuery(
   try {
     const config = await loadInstanceAiConfig();
     const baseUrl = safeBaseUrl(config);
+    // MUST match streamOllamaChat's num_ctx — changing num_ctx forces Ollama to reload the entire model (+15-16s on CPU!)
+    const resolvedCtx = numCtx || config.default_num_ctx;
     const controller = new AbortController();
+    const onCallerAbort = () => controller.abort();
+    signal?.addEventListener('abort', onCallerAbort, { once: true });
     const timer = setTimeout(() => controller.abort(), 8000);
     try {
       const res = await fetch(`${baseUrl}/api/chat`, {
@@ -167,7 +175,8 @@ export async function rewriteFollowUpQuery(
           keep_alive: getEnv().OLLAMA_KEEP_ALIVE,
           options: {
             temperature: 0,
-            num_ctx: Math.min(config.default_num_ctx, 4096),
+            num_ctx: resolvedCtx,
+            num_predict: 64,
           },
           messages: [
             {
@@ -188,6 +197,7 @@ export async function rewriteFollowUpQuery(
       return rewritten && rewritten.length >= 3 && rewritten.length <= 400 ? rewritten : question;
     } finally {
       clearTimeout(timer);
+      signal?.removeEventListener('abort', onCallerAbort);
     }
   } catch {
     return question;

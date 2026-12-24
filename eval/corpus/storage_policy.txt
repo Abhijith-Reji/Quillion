@@ -1,0 +1,13 @@
+Quillion Storage, Quotas, and Lifecycle Policy
+
+Per-User Quota:
+Every registered workspace receives a default storage quota of 5 GB (5,368,709,120 bytes) and a maximum single-file upload cap of 50 MB. Quota reservations lock the users row with SELECT FOR UPDATE inside a database transaction before persisting files.
+
+Registration Account Cap:
+Public registration enforces max_users = 10 by default using an atomic row lock on instance_ai_config. Administrators can adjust max_users in AI Settings. Public sign-ups always receive the standard user role.
+
+Non-Blocking Versioning:
+Uploading version 2 of an existing document creates a new processing version and enqueues an ingestion_jobs row while version 1 remains active and searchable. The worker claims jobs using FOR UPDATE SKIP LOCKED and resets stale processing leases after 10 minutes on startup.
+
+Hard Purge Cleanup:
+Deleting a document cascades to document_versions and document_chunks, decrements storage_used_bytes, and inserts physical file paths into file_cleanup_outbox. A background sweeper removes deleted files from disk with exponential backoff retries.

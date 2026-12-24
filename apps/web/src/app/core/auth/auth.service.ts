@@ -1,6 +1,10 @@
-import { Injectable, computed, inject, signal } from '@angular/core';
+import { Injectable, Injector, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
+import { CategoriesService } from '../categories/categories.service';
+import { ChatRunService } from '../chat/chat-run.service';
+import { ConversationsService } from '../conversations/conversations.service';
 import { UserProfile } from '../models';
+import { CurrentUserService } from '../user/current-user.service';
 
 interface AuthResponse {
   access_token: string;
@@ -10,6 +14,10 @@ interface AuthResponse {
 @Injectable({ providedIn: 'root' })
 export class AuthService {
   private readonly router = inject(Router);
+  private readonly injector = inject(Injector);
+  private readonly currentUser = inject(CurrentUserService);
+  private readonly conversations = inject(ConversationsService);
+  private readonly categories = inject(CategoriesService);
   private readonly channel =
     typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('quillion-auth-channel') : null;
 
@@ -24,10 +32,28 @@ export class AuthService {
   constructor() {
     this.channel?.addEventListener('message', (event) => {
       if (event.data?.type === 'logout') {
-        this.accessToken.set(null);
-        void this.router.navigateByUrl('/login');
+        this.clearClientState();
+        const reason = event.data?.reason === 'idle' ? 'idle' : undefined;
+        void this.router.navigate(['/login'], reason ? { queryParams: { reason } } : undefined);
       }
     });
+  }
+
+  private markActiveNow(): void {
+    try {
+      localStorage.setItem('quillion-last-activity', String(Date.now()));
+    } catch {
+      // Ignore storage errors
+    }
+  }
+
+  private clearClientState(): void {
+    this.injector.get(ChatRunService).abortAll();
+    this.accessToken.set(null);
+    this.currentUser.clear();
+    this.conversations.conversations.set([]);
+    this.conversations.activeConversationId.set(null);
+    this.categories.categories.set([]);
   }
 
   setAccessToken(token: string | null): void {
@@ -60,6 +86,7 @@ export class AuthService {
     }
     this.accessToken.set(data.access_token);
     this.initialized.set(true);
+    this.markActiveNow();
     return data;
   }
 
@@ -76,6 +103,7 @@ export class AuthService {
     }
     this.accessToken.set(data.access_token);
     this.initialized.set(true);
+    this.markActiveNow();
     return data;
   }
 
@@ -119,10 +147,15 @@ export class AuthService {
     return this.refreshPromise;
   }
 
-  logout(): void {
-    this.accessToken.set(null);
-    this.channel?.postMessage({ type: 'logout' });
-    void this.router.navigateByUrl('/login');
+  logout(reason?: 'idle'): void {
+    this.clearClientState();
+    try {
+      localStorage.removeItem('quillion-last-activity');
+    } catch {
+      // Ignore storage errors
+    }
+    this.channel?.postMessage({ type: 'logout', reason });
+    void this.router.navigate(['/login'], reason ? { queryParams: { reason } } : undefined);
     void fetch('/api/auth/logout', { method: 'POST', credentials: 'include' }).catch(() => {});
   }
 }

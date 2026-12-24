@@ -31,25 +31,17 @@
           <span class="section-label">Workspace</span>
         }
         <nav class="nav-list" aria-label="Primary navigation">
-          <a routerLink="/chat" routerLinkActive="active" class="nav-item" [routerLinkActiveOptions]="{ exact: false }">
-            <span class="material-symbols-outlined">chat</span>
-            @if (!collapsed()) { <span>Chat</span> }
-          </a>
-          <a routerLink="/documents" routerLinkActive="active" class="nav-item">
+          <a routerLink="/documents" routerLinkActive="active" class="nav-item" title="Documents">
             <span class="material-symbols-outlined">description</span>
             @if (!collapsed()) { <span>Documents</span> }
           </a>
-          <a routerLink="/categories" routerLinkActive="active" class="nav-item">
+          <a routerLink="/categories" routerLinkActive="active" class="nav-item" title="Categories">
             <span class="material-symbols-outlined">folder_open</span>
             @if (!collapsed()) { <span>Categories</span> }
           </a>
-          <a routerLink="/settings" routerLinkActive="active" class="nav-item">
+          <a routerLink="/settings" routerLinkActive="active" class="nav-item" title="Settings">
             <span class="material-symbols-outlined">tune</span>
-            @if (!collapsed()) { <span>AI Settings</span> }
-          </a>
-          <a routerLink="/profile" routerLinkActive="active" class="nav-item">
-            <span class="material-symbols-outlined">person</span>
-            @if (!collapsed()) { <span>Profile</span> }
+            @if (!collapsed()) { <span>Settings</span> }
           </a>
         </nav>
       </div>
@@ -58,7 +50,9 @@
         <div class="history-section">
           <div class="history-head">
             <span class="section-label">Recent Chats</span>
-            <a routerLink="/history" class="history-all-link">All ({{ convService.conversations().length }})</a>
+            @if (convService.conversations().length > 0) {
+              <span class="chat-count mono">{{ convService.conversations().length }}</span>
+            }
           </div>
 
           @if (convService.conversations().length === 0) {
@@ -66,7 +60,22 @@
           } @else {
             <ul class="history-list" aria-label="Chat history">
               @for (c of convService.conversations(); track c.id) {
-                <li class="history-row" [class.active]="convService.activeConversationId() === c.id">
+                <li
+                  class="history-row"
+                  [class.active]="convService.activeConversationId() === c.id"
+                  [class.is-running]="chatRuns.isRunning(c.id)"
+                  [class.is-ready]="chatRuns.isReady(c.id)"
+                  [class.dragging]="draggedId() === c.id"
+                  [class.drag-over]="dragOverId() === c.id && draggedId() !== c.id"
+                  [attr.draggable]="editingId() !== c.id"
+                  (mouseenter)="onTitleRowEnter($event)"
+                  (mouseleave)="onTitleRowLeave($event)"
+                  (dragstart)="onDragStart($event, c)"
+                  (dragover)="onDragOver($event, c)"
+                  (dragleave)="onDragLeave(c)"
+                  (drop)="onDrop($event, c)"
+                  (dragend)="onDragEnd()"
+                >
                   @if (editingId() === c.id) {
                     <input
                       class="rename-input"
@@ -79,31 +88,63 @@
                       autofocus
                     />
                   } @else {
-                    <a [routerLink]="['/chat', c.id]" class="history-title" [title]="c.title">
+                    <a
+                      [routerLink]="['/chat', c.id]"
+                      class="history-title"
+                      draggable="false"
+                      [title]="c.title"
+                    >
                       @if (c.is_pinned) {
                         <span class="material-symbols-outlined pin-icon">push_pin</span>
                       }
-                      <span class="truncate">{{ c.title }}</span>
+                      <span class="title-viewport">
+                        <span class="title-text">{{ c.title }}</span>
+                      </span>
                     </a>
-                    <div class="row-actions">
-                      <button
-                        type="button"
-                        class="row-btn"
-                        title="Rename chat"
-                        aria-label="Rename chat"
-                        (click)="startRename($event, c)"
-                      >
-                        <span class="material-symbols-outlined">edit</span>
-                      </button>
-                      <button
-                        type="button"
-                        class="row-btn danger"
-                        title="Delete chat"
-                        aria-label="Delete chat"
-                        (click)="deleteChat($event, c)"
-                      >
-                        <span class="material-symbols-outlined">delete</span>
-                      </button>
+                    <div class="row-tail">
+                      @if (chatRuns.isRunning(c.id)) {
+                        <span class="status-indicator" title="Generating response..." aria-label="Generating response">
+                          <span class="status-spinner"></span>
+                        </span>
+                      } @else if (chatRuns.isReady(c.id)) {
+                        <span class="status-indicator" title="Response ready" aria-label="Response ready">
+                          <span class="status-ready-dot"></span>
+                        </span>
+                      } @else if (chatRuns.getUnreadError(c.id)) {
+                        <span class="status-indicator" title="Generation failed" aria-label="Generation failed">
+                          <span class="status-error-dot"></span>
+                        </span>
+                      }
+                      <div class="row-actions">
+                        <button
+                          type="button"
+                          class="row-btn"
+                          [class.pinned]="c.is_pinned"
+                          [title]="c.is_pinned ? 'Unpin chat' : 'Pin chat'"
+                          [attr.aria-label]="c.is_pinned ? 'Unpin chat' : 'Pin chat'"
+                          (click)="togglePin($event, c)"
+                        >
+                          <span class="material-symbols-outlined">push_pin</span>
+                        </button>
+                        <button
+                          type="button"
+                          class="row-btn"
+                          title="Rename chat"
+                          aria-label="Rename chat"
+                          (click)="startRename($event, c)"
+                        >
+                          <span class="material-symbols-outlined">edit</span>
+                        </button>
+                        <button
+                          type="button"
+                          class="row-btn danger"
+                          title="Delete chat"
+                          aria-label="Delete chat"
+                          (click)="deleteChat($event, c)"
+                        >
+                          <span class="material-symbols-outlined">delete</span>
+                        </button>
+                      </div>
                     </div>
                   }
                 </li>
@@ -115,34 +156,26 @@
     </div>
 
     <div class="sidebar-bottom">
-      @if (!collapsed()) {
-        @if (userService.profile(); as p) {
-          <div class="quota-card">
-            <div class="quota-top">
-              <span class="quota-label">Storage</span>
-              <span class="mono quota-nums">
-                {{ fmtBytes(p.storage_used_bytes) }} / {{ fmtBytes(p.storage_quota_bytes) }}
-              </span>
-            </div>
-            <div class="quota-bar">
-              <div class="quota-fill" [style.width.%]="userService.storagePercent()"></div>
-            </div>
-          </div>
-        }
-      }
-
-      <button
-        type="button"
-        class="btn btn-ghost signout-btn"
-        [class.btn-icon]="collapsed()"
-        (click)="signOut()"
-        title="Sign out"
-      >
-        <span class="material-symbols-outlined">logout</span>
-        @if (!collapsed()) {
-          <span>Sign out</span>
-        }
-      </button>
+      <div class="account-row" [class.collapsed]="collapsed()">
+        <a routerLink="/profile" class="account-link" [title]="userService.profile()?.display_name || 'Profile'">
+          <span class="account-avatar">{{ userInitial() }}</span>
+          @if (!collapsed()) {
+            <span class="account-meta">
+              <span class="account-name truncate">{{ userService.profile()?.display_name || 'Account' }}</span>
+              <span class="account-sub truncate">{{ userService.profile()?.role === 'admin' ? 'Admin' : 'Personal workspace' }}</span>
+            </span>
+          }
+        </a>
+        <button
+          type="button"
+          class="signout-pill"
+          (click)="signOut()"
+          title="Sign out"
+          aria-label="Sign out"
+        >
+          <span class="material-symbols-outlined">logout</span>
+        </button>
+      </div>
     </div>
   </aside>
 

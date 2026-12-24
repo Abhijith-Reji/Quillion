@@ -2,8 +2,11 @@
   <header class="page-head">
     <div>
       <h1>Categories</h1>
-      <p class="muted">Organize workspace documents for scoped RAG retrieval.</p>
     </div>
+    <button type="button" class="btn btn-primary" (click)="openCreate()">
+      <span class="material-symbols-outlined">add</span>
+      <span>New category</span>
+    </button>
   </header>
 
   @if (errorMsg()) {
@@ -13,87 +16,137 @@
     </div>
   }
 
-  <form class="card create-bar" (ngSubmit)="create()">
-    <input
-      class="input"
-      type="text"
-      name="newName"
-      [(ngModel)]="newName"
-      maxlength="100"
-      placeholder="New category name (max 100 chars)"
-      required
-    />
-    <button type="submit" class="btn btn-primary" [disabled]="!newName.trim()">
-      <span class="material-symbols-outlined">add</span>
-      <span>Create Category</span>
-    </button>
-  </form>
+  @if (creating()) {
+    <div class="modal-backdrop" (click)="cancelCreate()" role="presentation">
+      <form
+        class="modal-card"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="new-cat-title"
+        (click)="$event.stopPropagation()"
+        (ngSubmit)="create()"
+      >
+        <div class="modal-head">
+          <div class="create-head">
+            <span class="folder-tile accent">
+              <span class="material-symbols-outlined">create_new_folder</span>
+            </span>
+            <div>
+              <h2 id="new-cat-title">New category</h2>
+              <p class="muted create-sub">Group related documents for scoped chat and search.</p>
+            </div>
+          </div>
+          <button type="button" class="btn btn-ghost btn-icon" (click)="cancelCreate()" aria-label="Close">
+            <span class="material-symbols-outlined">close</span>
+          </button>
+        </div>
 
-  <section class="card table-card">
-    <table class="data-table">
-      <thead>
-        <tr>
-          <th>Name</th>
-          <th>Documents</th>
-          <th>Status</th>
-          <th class="right">Actions</th>
-        </tr>
-      </thead>
-      <tbody>
-        @for (c of catService.categories(); track c.id) {
-          <tr>
-            <td>
-              @if (editingId() === c.id) {
+        @if (dialogError()) {
+          <div class="alert-error">
+            <span class="material-symbols-outlined">error</span>
+            <span>{{ dialogError() }}</span>
+          </div>
+        }
+
+        <label class="field-label">
+          <span>Category name</span>
+          <input
+            class="input"
+            type="text"
+            name="newName"
+            [(ngModel)]="newName"
+            maxlength="100"
+            placeholder="e.g. Engineering Specs, HR Policies, Research Papers"
+            autofocus
+          />
+          <span class="char-count mono muted">{{ newName.length }}/100</span>
+        </label>
+
+        <div class="create-foot">
+          <button type="button" class="btn btn-secondary" (click)="cancelCreate()">Cancel</button>
+          <button type="submit" class="btn btn-primary" [disabled]="!newName.trim() || saving()">
+            {{ saving() ? 'Creating...' : 'Create' }}
+          </button>
+        </div>
+      </form>
+    </div>
+  }
+
+  <section class="list-card">
+    <div class="list-head">
+      <span class="list-label">Workspace categories</span>
+      <span class="count-pill mono">{{ catService.categories().length }} total</span>
+    </div>
+
+    <ul class="cat-list">
+      @for (c of catService.categories(); track c.id) {
+        <li class="cat-row" [class.inactive]="!c.is_active">
+          <div class="cat-left">
+            <span class="folder-tile" [class.accent]="c.is_default">
+              <span class="material-symbols-outlined">
+                {{ c.is_default ? 'folder_special' : 'folder' }}
+              </span>
+            </span>
+
+            @if (editingId() === c.id) {
+              <div class="rename-row">
                 <input
-                  class="input inline-edit"
+                  class="input rename-input"
                   type="text"
                   [(ngModel)]="editingName"
                   maxlength="100"
                   (keydown.enter)="saveRename(c)"
-                  (keydown.escape)="editingId.set(null)"
+                  (keydown.escape)="cancelRename()"
+                  autofocus
                 />
-              } @else {
-                <span class="cat-name">{{ c.name }}</span>
-                @if (c.is_default) {
-                  <span class="badge badge-primary protected-badge">Protected</span>
-                }
-              }
-            </td>
-            <td class="mono">{{ c.document_count }}</td>
-            <td>
-              <span class="badge" [class.badge-primary]="c.is_active" [class.badge-neutral]="!c.is_active">
-                {{ c.is_active ? 'Active' : 'Inactive' }}
+                <button type="button" class="btn btn-primary" (click)="saveRename(c)">Save</button>
+                <button type="button" class="btn btn-ghost" (click)="cancelRename()">Cancel</button>
+              </div>
+            } @else {
+              <div class="cat-meta">
+                <div class="cat-title-row">
+                  <span class="cat-name">{{ c.name }}</span>
+                  @if (c.is_default) {
+                    <span class="pill-dot">
+                      <span class="dot"></span>
+                      <span>Default</span>
+                    </span>
+                  } @else if (!c.is_active) {
+                    <span class="badge badge-neutral">Paused</span>
+                  }
+                </div>
+                <span class="cat-sub muted mono">
+                  {{ c.document_count }} {{ c.document_count === 1 ? 'document' : 'documents' }}
+                </span>
+              </div>
+            }
+          </div>
+
+          <div class="cat-actions">
+            @if (c.is_default) {
+              <span class="locked-chip">
+                <span class="material-symbols-outlined">lock</span>
+                <span>Protected</span>
               </span>
-            </td>
-            <td class="right actions-cell">
-              @if (!c.is_default) {
-                @if (editingId() === c.id) {
-                  <button type="button" class="btn btn-primary btn-icon" (click)="saveRename(c)">
-                    <span class="material-symbols-outlined">check</span>
-                  </button>
-                } @else {
-                  <button type="button" class="btn btn-secondary btn-icon" title="Rename" (click)="startRename(c)">
-                    <span class="material-symbols-outlined">edit</span>
-                  </button>
-                }
-                <button
-                  type="button"
-                  class="btn btn-secondary btn-icon"
-                  [title]="c.is_active ? 'Deactivate' : 'Reactivate'"
-                  (click)="toggle(c)"
-                >
-                  <span class="material-symbols-outlined">{{ c.is_active ? 'pause_circle' : 'play_circle' }}</span>
-                </button>
-                <button type="button" class="btn btn-danger btn-icon" title="Delete" (click)="remove(c)">
-                  <span class="material-symbols-outlined">delete</span>
-                </button>
-              } @else {
-                <span class="muted mono locked-lbl">Locked</span>
-              }
-            </td>
-          </tr>
-        }
-      </tbody>
-    </table>
+            } @else if (editingId() !== c.id) {
+              <button type="button" class="row-action" title="Rename" (click)="startRename(c)">
+                <span class="material-symbols-outlined">edit</span>
+              </button>
+              <button
+                type="button"
+                class="row-action"
+                [title]="c.is_active ? 'Pause category' : 'Resume category'"
+                (click)="toggle(c)"
+              >
+                <span class="material-symbols-outlined">{{ c.is_active ? 'pause' : 'play_arrow' }}</span>
+              </button>
+              <button type="button" class="row-action danger" title="Delete" (click)="remove(c)">
+                <span class="material-symbols-outlined">delete</span>
+              </button>
+            }
+          </div>
+        </li>
+      }
+    </ul>
   </section>
 </div>

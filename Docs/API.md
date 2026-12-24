@@ -79,7 +79,8 @@ Unhandled internal errors (`500`) always return `{ "error": "internal server err
 |---|---|---|---|
 | `GET` | `/api/settings` | JWT | User generation settings + read-only instance summary |
 | `PUT` | `/api/settings` | JWT | Update user generation settings (`llm_model`, `temperature`, `top_p`, `max_context_tokens`, `top_k`, `similarity_threshold`, `system_prompt`) |
-| `GET` | `/api/admin/config` | Admin | Instance AI config (`has_api_key`, never raw key) + user/doc stats |
+| `GET` | `/api/admin/config` | Admin | Instance AI config (`has_api_key`, never raw key) + user/doc/embedding-drift stats |
 | `PUT` | `/api/admin/config` | Admin | Update allowlisted `endpoint_url`, models, `default_num_ctx`, `max_users`, write-only `api_key` |
 | `POST` | `/api/admin/test-connection` | Admin | Latency check & installed model list against allowlisted Ollama URL |
+| `POST` | `/api/admin/reindex` | Admin | Re-queue all active documents into `ingestion_jobs` (deduplicates pending jobs) |
 | `GET` | `/api/admin/users/storage` | Admin | Per-user storage breakdown + instance totals |

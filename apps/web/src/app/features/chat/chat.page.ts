@@ -1,57 +1,199 @@
-import { Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
+import { Component, ElementRef, OnDestroy, OnInit, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { CategoriesService } from '../../core/categories/categories.service';
-import { ChatStreamService } from '../../core/chat/chat-stream.service';
+import { ChatRunService, PENDING_NEW_CHAT_KEY } from '../../core/chat/chat-run.service';
 import { ConversationsService } from '../../core/conversations/conversations.service';
-import { ChatMessageRow, CitationSource } from '../../core/models';
+import { ChatMessageRow, CitationSource, DocumentRow } from '../../core/models';
 import { SafeMarkdownPipe } from '../../core/safe-markdown.pipe';
+import { SelectComponent, SelectOption } from '../../shared/ui/select/select.component';
+import { DocumentsApiService } from '../documents/data/documents-api.service';
+import { SettingsApiService } from '../settings/data/settings-api.service';
 
 @Component({
   selector: 'app-chat-page',
-  imports: [FormsModule, RouterLink, SafeMarkdownPipe],
+  imports: [FormsModule, RouterLink, SafeMarkdownPipe, SelectComponent],
   templateUrl: './chat.page.html',
   styleUrl: './chat.page.scss',
 })
 export class ChatPage implements OnInit, OnDestroy {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
-  private readonly chatStream = inject(ChatStreamService);
+  private readonly chatRuns = inject(ChatRunService);
+  private readonly docsApi = inject(DocumentsApiService);
+  private readonly settingsApi = inject(SettingsApiService);
   readonly convService = inject(ConversationsService);
   readonly catService = inject(CategoriesService);
 
-  readonly messages = signal<ChatMessageRow[]>([]);
-  readonly activeTitle = signal('New chat');
+  private readonly scrollEl = viewChild<ElementRef<HTMLElement>>('scrollContainer');
+
+  readonly categoryOptions = computed<SelectOption[]>(() => [
+    { value: '', label: 'All categories' },
+    ...this.catService
+      .categories()
+      .filter((c) => c.is_active)
+      .map((c) => ({ value: c.id, label: c.name })),
+  ]);
+
+  readonly docOptions = computed<SelectOption[]>(() => [
+    { value: '', label: 'All docs' },
+    ...this.availableDocs().map((d) => ({ value: d.id, label: d.title })),
+  ]);
+
+  private readonly activeKey = signal<string>(PENDING_NEW_CHAT_KEY);
+  private readonly persistedMessages = signal<ChatMessageRow[]>([]);
+  readonly activeRun = computed(() => this.chatRuns.getRun(this.activeKey()));
+  readonly streaming = computed(() => Boolean(this.activeRun()));
+
+  readonly messages = computed<ChatMessageRow[]>(() => {
+    const base = this.persistedMessages();
+    const run = this.activeRun();
+    if (!run) return base;
+
+    let displayBase = base;
+    if (run.replaceLastTurn && displayBase.length > 0 && displayBase[displayBase.length - 1]!.role === 'assistant') {
+      displayBase = displayBase.slice(0, Math.max(0, displayBase.length - 2));
+    }
+
+    const last = displayBase[displayBase.length - 1];
+    const userAlreadyPersisted = last?.role === 'user' && last.content === run.question;
+
+    const liveItems: ChatMessageRow[] = [];
+    if (!userAlreadyPersisted) {
+      liveItems.push({
+        id: run.userMessageId,
+        role: 'user',
+        content: run.question,
+        citations_json: [],
+        created_at: run.userCreatedAt,
+      });
+    }
+    liveItems.push({
+      id: run.assistantMessageId,
+      role: 'assistant',
+      content: run.content,
+      citations_json: run.citations,
+      created_at: run.assistantCreatedAt,
+      streaming: true,
+    });
+
+    return [...displayBase, ...liveItems];
+  });
+
+  readonly activeTitle = signal('');
   readonly activePinned = signal(false);
   readonly loadingThread = signal(false);
-  readonly streaming = signal(false);
   readonly errorMsg = signal<string | null>(null);
-  readonly lastRetrievalMs = signal<number | null>(null);
+  readonly modelName = signal('');
+  readonly availableDocs = signal<DocumentRow[]>([]);
+  readonly expandedSources = signal<Record<string, boolean>>({});
+  readonly expandedPassages = signal<Record<string, boolean>>({});
 
   selectedCategoryId = '';
+  selectedDocId = '';
   promptText = '';
-  private abortController: AbortController | null = null;
   private routeSub?: { unsubscribe(): void };
+  private lastSeenVersion = 0;
+
+  constructor() {
+    // Auto-scroll when live streaming tokens arrive
+    effect(() => {
+      const run = this.activeRun();
+      if (run) {
+        void run.content;
+        this.scrollToBottom();
+      }
+    });
+
+    // Reload persisted thread cleanly once the current chat's background run finishes
+    effect(() => {
+      const key = this.activeKey();
+      const versions = this.chatRuns.lastCompletedVersion();
+      const ver = versions[key] ?? 0;
+      if (ver > 0 && ver !== this.lastSeenVersion) {
+        this.lastSeenVersion = ver;
+        const err = this.chatRuns.lastErrorByConv()[key] ?? null;
+        if (err) this.errorMsg.set(err);
+        if (key !== PENDING_NEW_CHAT_KEY) {
+          void this.loadConversation(key, true);
+        }
+      }
+    });
+  }
 
   ngOnInit(): void {
+    void this.loadScopeDocs();
+    void this.loadModelName();
     this.routeSub = this.route.paramMap.subscribe((params) => {
       const id = params.get('id');
       if (id) {
-        void this.loadConversation(id);
+        this.activeKey.set(id);
+        this.lastSeenVersion = this.chatRuns.lastCompletedVersion()[id] ?? 0;
+        const unreadErr = this.chatRuns.getUnreadError(id);
+        this.chatRuns.markViewed(id);
+        void this.loadConversation(id, false, unreadErr);
       } else {
+        this.activeKey.set(PENDING_NEW_CHAT_KEY);
+        this.lastSeenVersion = 0;
         this.convService.activeConversationId.set(null);
-        this.activeTitle.set('New chat');
-        this.activePinned.set(false);
-        this.messages.set([]);
-        this.lastRetrievalMs.set(null);
+        this.persistedMessages.set([]);
+        this.expandedSources.set({});
+        this.expandedPassages.set({});
         this.errorMsg.set(null);
+
+        const pendingRun = this.chatRuns.getRun(PENDING_NEW_CHAT_KEY);
+        this.activeTitle.set(
+          pendingRun
+            ? pendingRun.question.length > 64
+              ? `${pendingRun.question.slice(0, 61)}…`
+              : pendingRun.question
+            : '',
+        );
+        this.activePinned.set(false);
       }
     });
   }
 
   ngOnDestroy(): void {
     this.routeSub?.unsubscribe();
-    this.abortController?.abort();
+    // Intentionally do NOT abort active runs so prompts keep streaming in the background
+  }
+
+  private async loadScopeDocs(): Promise<void> {
+    try {
+      const res = await this.docsApi.list({ status: 'active', sort: 'title' });
+      this.availableDocs.set(res.documents);
+    } catch {
+      // Keep chat usable if doc list fails
+    }
+  }
+
+  private async loadModelName(): Promise<void> {
+    try {
+      const res = await this.settingsApi.getWorkspace();
+      this.modelName.set(res.workspace.llm_model || res.instance_summary.default_llm_model || '');
+    } catch {
+      // Optional display metadata
+    }
+  }
+
+  formatMessageTime(iso?: string): string {
+    if (!iso) return '';
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return '';
+    const hours24 = d.getHours();
+    const period = hours24 >= 12 ? 'PM' : 'AM';
+    const hours12 = hours24 % 12 || 12;
+    const mins = String(d.getMinutes()).padStart(2, '0');
+    return `${hours12}.${mins} ${period}`;
+  }
+
+  toggleSources(msgId: string): void {
+    this.expandedSources.update((map) => ({ ...map, [msgId]: !map[msgId] }));
+  }
+
+  togglePassage(key: string): void {
+    this.expandedPassages.update((map) => ({ ...map, [key]: !map[key] }));
   }
 
   citationParams(src: CitationSource): Record<string, string | number> {
@@ -64,20 +206,35 @@ export class ChatPage implements OnInit, OnDestroy {
     return params;
   }
 
-  private async loadConversation(id: string): Promise<void> {
-    this.loadingThread.set(true);
-    this.errorMsg.set(null);
+  private scrollToBottom(): void {
+    queueMicrotask(() => {
+      const el = this.scrollEl()?.nativeElement;
+      if (el) el.scrollTop = el.scrollHeight;
+    });
+  }
+
+  private async loadConversation(id: string, silent = false, preserveError: string | null = null): Promise<void> {
+    if (!silent) {
+      this.loadingThread.set(true);
+      this.errorMsg.set(preserveError);
+      this.expandedSources.set({});
+      this.expandedPassages.set({});
+    }
     try {
       const data = await this.convService.getConversation(id);
+      if (this.activeKey() !== id) return;
       this.convService.activeConversationId.set(id);
       this.activeTitle.set(data.conversation.title);
       this.activePinned.set(Boolean(data.conversation.is_pinned));
-      this.messages.set(data.messages);
+      this.persistedMessages.set(data.messages);
+      this.chatRuns.markViewed(id);
+      this.scrollToBottom();
     } catch {
+      if (this.activeKey() !== id) return;
       this.errorMsg.set('Conversation not found.');
       void this.router.navigate(['/chat']);
     } finally {
-      this.loadingThread.set(false);
+      if (!silent) this.loadingThread.set(false);
     }
   }
 
@@ -99,11 +256,12 @@ export class ChatPage implements OnInit, OnDestroy {
   }
 
   regenerate(): void {
-    const list = this.messages();
+    const list = this.persistedMessages();
     for (let i = list.length - 1; i >= 0; i--) {
       if (list[i]!.role === 'user') {
-        this.promptText = list[i]!.content;
-        void this.send();
+        const question = list[i]!.content;
+        this.promptText = question;
+        void this.send(true);
         return;
       }
     }
@@ -117,9 +275,7 @@ export class ChatPage implements OnInit, OnDestroy {
   }
 
   stopStreaming(): void {
-    this.abortController?.abort();
-    this.streaming.set(false);
-    this.messages.update((list) => list.map((m) => (m.streaming ? { ...m, streaming: false } : m)));
+    this.chatRuns.stop(this.activeKey());
   }
 
   async copyText(text: string): Promise<void> {
@@ -130,82 +286,25 @@ export class ChatPage implements OnInit, OnDestroy {
     }
   }
 
-  async send(): Promise<void> {
+  async send(replaceLastTurn = false): Promise<void> {
     const question = this.promptText.trim();
     if (!question || this.streaming()) return;
 
     this.promptText = '';
     this.errorMsg.set(null);
-    this.streaming.set(true);
 
-    const userMsgId = `u-${Date.now()}`;
-    const assistantMsgId = `a-${Date.now()}`;
     const existingConvId = this.convService.activeConversationId() ?? undefined;
-
-    this.messages.update((list) => [
-      ...list,
-      { id: userMsgId, role: 'user', content: question, citations_json: [] },
-      { id: assistantMsgId, role: 'assistant', content: '', citations_json: [], streaming: true },
-    ]);
-
-    this.abortController = new AbortController();
-    let newConversationId = existingConvId;
-
-    try {
-      await this.chatStream.streamAsk(
-        {
-          conversation_id: existingConvId,
-          question,
-          category_ids: this.selectedCategoryId ? [this.selectedCategoryId] : undefined,
-        },
-        {
-          onMeta: (convId) => {
-            newConversationId = convId;
-            this.convService.activeConversationId.set(convId);
-            if (!existingConvId) {
-              this.activeTitle.set(question.length > 64 ? `${question.slice(0, 61)}…` : question);
-            }
-          },
-          onRetrieval: (info) => this.lastRetrievalMs.set(info.retrieval_ms),
-          onToken: (text) => {
-            this.messages.update((list) =>
-              list.map((m) => (m.id === assistantMsgId ? { ...m, content: m.content + text } : m)),
-            );
-          },
-          onSources: (sources: CitationSource[]) => {
-            this.messages.update((list) =>
-              list.map((m) => (m.id === assistantMsgId ? { ...m, citations_json: sources } : m)),
-            );
-          },
-          onDone: (info) => {
-            this.messages.update((list) =>
-              list.map((m) =>
-                m.id === assistantMsgId ? { ...m, id: info.message_id || m.id, streaming: false } : m,
-              ),
-            );
-          },
-          onError: (msg) => {
-            this.errorMsg.set(msg);
-            this.messages.update((list) =>
-              list.map((m) => (m.id === assistantMsgId ? { ...m, streaming: false } : m)),
-            );
-          },
-        },
-        this.abortController.signal,
-      );
-
-      await this.convService.loadList();
-      if (!existingConvId && newConversationId) {
-        await this.router.navigate(['/chat', newConversationId], { replaceUrl: true });
-      }
-    } catch (err) {
-      if (!(err instanceof DOMException && err.name === 'AbortError')) {
-        this.errorMsg.set(err instanceof Error ? err.message : 'Unable to send message.');
-      }
-    } finally {
-      this.streaming.set(false);
-      this.abortController = null;
-      this.messages.update((list) => list.map((m) => (m.streaming ? { ...m, streaming: false } : m)));
+    if (!existingConvId) {
+      this.activeTitle.set(question.length > 64 ? `${question.slice(0, 61)}…` : question);
     }
+
+    await this.chatRuns.startRun({
+      existingConversationId: existingConvId,
+      question,
+      categoryIds: this.selectedCategoryId ? [this.selectedCategoryId] : undefined,
+      documentIds: this.selectedDocId ? [this.selectedDocId] : undefined,
+      replaceLastTurn,
+      isOnNewChatRoute: !existingConvId,
+    });
   }
 }

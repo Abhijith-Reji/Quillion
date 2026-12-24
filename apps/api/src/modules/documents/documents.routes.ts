@@ -34,7 +34,10 @@ export async function documentRoutes(app: FastifyInstance): Promise<void> {
     return getDocumentDetail(req.auth!, id);
   });
 
-  app.post('/api/documents/upload', { preHandler: [requireAuth] }, async (req, reply) => {
+  app.post(
+    '/api/documents/upload',
+    { preHandler: [requireAuth], config: { rateLimit: { max: 20, timeWindow: '1 minute' } } },
+    async (req, reply) => {
     const filePart = await req.file({ limits: { fileSize: getEnv().MAX_UPLOAD_BYTES } });
     if (!filePart) throw new ApiError(400, 'No file uploaded');
     const fields = filePart.fields as Record<string, { value?: string } | undefined>;

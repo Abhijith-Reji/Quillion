@@ -1,5 +1,10 @@
 import argon2 from 'argon2';
 import { getEnv } from '../../config/env.js';
+import {
+  AUTO_LOGOUT_DEFAULT_MINUTES,
+  AUTO_LOGOUT_MAX_MINUTES,
+  AUTO_LOGOUT_MIN_MINUTES,
+} from '../../config/session-policy.js';
 import { withSystemTx, withTenantTx } from '../../db/pool.js';
 import { generateOpaqueToken, sha256Hex } from '../../lib/crypto.js';
 import { ApiError } from '../../lib/errors.js';
@@ -287,6 +292,17 @@ export async function logoutByCookie(rawCookie?: string): Promise<void> {
 }
 
 export async function getCurrentUserProfile(auth: AuthContext) {
+  const policy = await withSystemTx(async (client) => {
+    const cfgRes = await client.query<{
+      auto_logout_enabled: boolean;
+      default_auto_logout_minutes: number;
+    }>('SELECT auto_logout_enabled, default_auto_logout_minutes FROM instance_ai_config WHERE id = 1');
+    return {
+      enabled: cfgRes.rows[0]?.auto_logout_enabled ?? true,
+      default_minutes: cfgRes.rows[0]?.default_auto_logout_minutes ?? AUTO_LOGOUT_DEFAULT_MINUTES,
+    };
+  });
+
   return withTenantTx(auth, async (client) => {
     const userRes = await client.query<{
       id: string;
@@ -297,9 +313,11 @@ export async function getCurrentUserProfile(auth: AuthContext) {
       status: string;
       storage_quota_bytes: string;
       storage_used_bytes: string;
+      auto_logout_minutes: number | null;
       created_at: string;
     }>(
-      `SELECT id, tenant_id, email, display_name, role, status, storage_quota_bytes, storage_used_bytes, created_at
+      `SELECT id, tenant_id, email, display_name, role, status, storage_quota_bytes, storage_used_bytes,
+              auto_logout_minutes, created_at
        FROM users WHERE id = $1`,
       [auth.userId],
     );
@@ -323,15 +341,32 @@ export async function getCurrentUserProfile(auth: AuthContext) {
       document_count: Number(docRes.rows[0]?.cnt ?? '0'),
       current_session_id: auth.sessionId,
       sessions: sessionsRes.rows,
+      auto_logout: {
+        enabled: policy.enabled,
+        timeout_minutes: user.auto_logout_minutes ?? policy.default_minutes,
+        user_timeout_minutes: user.auto_logout_minutes,
+        default_minutes: policy.default_minutes,
+        min_minutes: AUTO_LOGOUT_MIN_MINUTES,
+        max_minutes: AUTO_LOGOUT_MAX_MINUTES,
+      },
     };
   });
 }
 
-export async function updateDisplayName(auth: AuthContext, displayName: string) {
+export async function updateUserProfile(
+  auth: AuthContext,
+  input: { display_name?: string; auto_logout_minutes?: number | null },
+) {
+  const hasAutoLogout = input.auto_logout_minutes !== undefined;
   return withTenantTx(auth, async (client) => {
     const res = await client.query(
-      `UPDATE users SET display_name = $2, updated_at = now() WHERE id = $1 RETURNING id, display_name`,
-      [auth.userId, displayName],
+      `UPDATE users
+       SET display_name = COALESCE($2, display_name),
+           auto_logout_minutes = CASE WHEN $3 THEN $4::integer ELSE auto_logout_minutes END,
+           updated_at = now()
+       WHERE id = $1
+       RETURNING id, display_name, auto_logout_minutes`,
+      [auth.userId, input.display_name ?? null, hasAutoLogout, input.auto_logout_minutes ?? null],
     );
     return res.rows[0];
   });

@@ -1,8 +1,53 @@
-<div class="page-wrap">
-  <header class="page-head">
-    <h1>Profile &amp; Security</h1>
-    <p class="muted">Manage your display name, password, storage quota, and active sessions.</p>
+<div class="profile-wrap">
+  <header class="profile-head">
+    <h1>Profile</h1>
+    <p class="muted subtitle">Your account information.</p>
   </header>
+
+  <nav class="tab-bar" role="tablist" aria-label="Profile sections">
+    <button
+      #tabBtn
+      data-tab="account"
+      type="button"
+      role="tab"
+      class="tab-btn"
+      [class.active]="activeTab() === 'account'"
+      [attr.aria-selected]="activeTab() === 'account'"
+      (click)="selectTab('account')"
+    >
+      Account
+    </button>
+    <button
+      #tabBtn
+      data-tab="security"
+      type="button"
+      role="tab"
+      class="tab-btn"
+      [class.active]="activeTab() === 'security'"
+      [attr.aria-selected]="activeTab() === 'security'"
+      (click)="selectTab('security')"
+    >
+      Security &amp; Sessions
+    </button>
+    <button
+      #tabBtn
+      data-tab="export"
+      type="button"
+      role="tab"
+      class="tab-btn"
+      [class.active]="activeTab() === 'export'"
+      [attr.aria-selected]="activeTab() === 'export'"
+      (click)="selectTab('export')"
+    >
+      Data Export
+    </button>
+    <span
+      class="tab-indicator"
+      [style.transform]="'translateX(' + indicatorX() + 'px)'"
+      [style.width.px]="indicatorW()"
+      aria-hidden="true"
+    ></span>
+  </nav>
 
   @if (errorMsg()) {
     <div class="alert-error">
@@ -18,59 +63,291 @@
   }
 
   @if (userService.profile(); as p) {
-    <section class="card section-card">
-      <div class="card-head">
-        <h2>Account Overview</h2>
-        <span class="badge" [class.badge-warning]="p.role === 'admin'" [class.badge-primary]="p.role !== 'admin'">
-          {{ p.role }}
-        </span>
-      </div>
-      <div class="grid-2">
-        <label class="field-label">
-          Display Name
-          <input class="input" type="text" [(ngModel)]="displayName" />
-        </label>
-        <label class="field-label">
-          Email
-          <input class="input mono" type="email" [value]="p.email" disabled />
-        </label>
-      </div>
-      <div class="quota-box">
-        <div class="quota-row">
-          <span>Storage Quota</span>
-          <span class="mono">
-            {{ fmtBytes(p.storage_used_bytes) }} / {{ fmtBytes(p.storage_quota_bytes) }} ({{ p.document_count ?? 0 }} docs)
-          </span>
+    <div class="tab-stage">
+      @for (tab of [activeTab()]; track tab) {
+        <div
+          class="tab-panel"
+          [class.slide-from-right]="tabDirection() === 'right'"
+          [class.slide-from-left]="tabDirection() === 'left'"
+        >
+    @if (tab === 'account') {
+      <section class="account-panel">
+        <div class="identity-row">
+          <div class="avatar-lg">{{ userInitial() }}</div>
+          <div class="identity-meta">
+            <div class="identity-name">{{ p.display_name }}</div>
+            <div class="muted identity-sub">
+              {{ p.role === 'admin' ? 'Admin · Personal workspace' : 'Personal workspace' }}
+            </div>
+          </div>
         </div>
-        <div class="bar"><div class="fill" [style.width.%]="userService.storagePercent()"></div></div>
-      </div>
-      <div class="card-foot">
-        <button type="button" class="btn btn-primary" (click)="saveName()">Save Name</button>
-      </div>
-    </section>
 
-    <section class="card section-card">
-      <h2>Change Password</h2>
-      <div class="grid-2">
-        <label class="field-label">
-          Current Password
-          <input class="input" type="password" [(ngModel)]="currentPassword" />
-        </label>
-        <label class="field-label">
-          New Password (8–72 chars)
-          <input class="input" type="password" [(ngModel)]="newPassword" />
-        </label>
-      </div>
-      <div class="card-foot">
-        <button type="button" class="btn btn-secondary" (click)="changePassword()">Update Password</button>
-      </div>
-    </section>
+        <div class="info-list">
+          <div class="info-row">
+            <span class="info-key">Full name</span>
+            <div class="info-val">
+              @if (editingName()) {
+                <div class="inline-edit">
+                  <input class="input edit-input" type="text" [(ngModel)]="displayName" (keydown.enter)="saveName()" />
+                  <button type="button" class="btn btn-primary" (click)="saveName()">Save</button>
+                  <button type="button" class="btn btn-ghost" (click)="cancelEditName()">Cancel</button>
+                </div>
+              } @else {
+                <span>{{ p.display_name }}</span>
+                <button type="button" class="edit-link" (click)="startEditName()">Edit</button>
+              }
+            </div>
+          </div>
 
-    <section class="card section-card">
-      <div class="card-head wrap">
+          <div class="info-row">
+            <span class="info-key">Email address</span>
+            <div class="info-val">{{ p.email }}</div>
+          </div>
+
+          <div class="info-row">
+            <span class="info-key">Account status</span>
+            <div class="info-val">
+              <span class="status-pill" [class.inactive]="p.status !== 'active'">
+                <span class="status-dot"></span>
+                <span>{{ p.status === 'active' ? 'Active' : p.status }}</span>
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <div class="storage-card">
+          <h3>Storage usage</h3>
+          <p class="storage-summary muted">
+            {{ fmtBytes(p.storage_used_bytes) }} of {{ fmtBytes(p.storage_quota_bytes) }} used
+          </p>
+          <div class="storage-track">
+            <div class="storage-fill" [style.width.%]="userService.storagePercent()"></div>
+          </div>
+          <p class="storage-foot muted">
+            {{ fmtBytes(remainingBytes(p.storage_used_bytes, p.storage_quota_bytes)) }} available. All stored versions count toward usage.
+          </p>
+        </div>
+      </section>
+    }
+
+    @if (tab === 'security') {
+      <section class="security-panel">
+        <div class="sec-card">
+          <div class="sec-head">
+            <div class="sec-title-row">
+              <span class="sec-icon">
+                <span class="material-symbols-outlined">lock</span>
+              </span>
+              <div>
+                <h2>Change password</h2>
+                <p class="muted sec-sub">Updating your password signs out all other active devices.</p>
+              </div>
+            </div>
+          </div>
+
+          <form class="pw-form" (ngSubmit)="changePassword()">
+            <div class="pw-grid">
+              <label class="field-label">
+                <span>Current password</span>
+                <div class="pw-wrap">
+                  <input
+                    class="input pw-input"
+                    [type]="showCurrentPw() ? 'text' : 'password'"
+                    name="currentPassword"
+                    [(ngModel)]="currentPassword"
+                    placeholder="Enter current password"
+                    autocomplete="current-password"
+                  />
+                  <button
+                    type="button"
+                    class="pw-eye"
+                    [attr.aria-label]="showCurrentPw() ? 'Hide password' : 'Show password'"
+                    (click)="showCurrentPw.set(!showCurrentPw())"
+                  >
+                    <span class="material-symbols-outlined">
+                      {{ showCurrentPw() ? 'visibility_off' : 'visibility' }}
+                    </span>
+                  </button>
+                </div>
+              </label>
+
+              <label class="field-label">
+                <span>New password</span>
+                <div class="pw-wrap">
+                  <input
+                    class="input pw-input"
+                    [type]="showNewPw() ? 'text' : 'password'"
+                    name="newPassword"
+                    [(ngModel)]="newPassword"
+                    placeholder="8–72 characters"
+                    autocomplete="new-password"
+                  />
+                  <button
+                    type="button"
+                    class="pw-eye"
+                    [attr.aria-label]="showNewPw() ? 'Hide password' : 'Show password'"
+                    (click)="showNewPw.set(!showNewPw())"
+                  >
+                    <span class="material-symbols-outlined">
+                      {{ showNewPw() ? 'visibility_off' : 'visibility' }}
+                    </span>
+                  </button>
+                </div>
+              </label>
+            </div>
+
+            <div class="sec-foot">
+              <span class="pw-hint muted">Use at least 8 characters.</span>
+              <button type="submit" class="btn btn-primary" [disabled]="!canUpdatePassword()">
+                Update password
+              </button>
+            </div>
+          </form>
+        </div>
+
+        @if (p.auto_logout; as al) {
+          <div class="sec-card">
+            <div class="sec-head split">
+              <div class="sec-title-row">
+                <span class="sec-icon">
+                  <span class="material-symbols-outlined">timer</span>
+                </span>
+                <div>
+                  <h2>Session auto-logout</h2>
+                  <p class="muted sec-sub">Automatically sign out after a period of inactivity.</p>
+                </div>
+              </div>
+              <span class="status-pill" [class.inactive]="!al.enabled">
+                <span class="status-dot"></span>
+                <span>{{ al.enabled ? formatDuration(al.timeout_minutes) : 'Disabled by admin' }}</span>
+              </span>
+            </div>
+
+            <div class="al-body">
+              @if (!al.enabled) {
+                <div class="alert-warning">
+                  <span class="material-symbols-outlined">info</span>
+                  <span>Auto-logout is currently disabled for all users by your workspace administrator.</span>
+                </div>
+              } @else {
+                <div class="preset-row" role="group" aria-label="Quick timeout presets">
+                  @for (preset of autoLogoutPresets; track preset) {
+                    @if (preset >= al.min_minutes && preset <= al.max_minutes) {
+                      <button
+                        type="button"
+                        class="preset-chip mono"
+                        [class.active]="isAutoLogoutPreset(preset)"
+                        (click)="setAutoLogoutPreset(preset)"
+                      >
+                        {{ formatDuration(preset) }}
+                      </button>
+                    }
+                  }
+                </div>
+
+                <div class="al-slider-row">
+                  <input
+                    type="range"
+                    [min]="al.min_minutes"
+                    [max]="al.max_minutes"
+                    step="5"
+                    [(ngModel)]="autoLogoutMinutes"
+                    [style.--range-pct.%]="autoLogoutRangePct()"
+                    aria-label="Auto-logout inactivity timeout in minutes"
+                  />
+                  <div class="al-num-wrap">
+                    <input
+                      class="input mono al-num-input"
+                      type="number"
+                      [min]="al.min_minutes"
+                      [max]="al.max_minutes"
+                      [(ngModel)]="autoLogoutMinutes"
+                      aria-label="Timeout minutes"
+                    />
+                    <span class="muted al-unit">min</span>
+                  </div>
+                </div>
+
+                <div class="sec-foot">
+                  <div class="al-meta muted">
+                    <span>Range: {{ al.min_minutes }}–{{ al.max_minutes }} min · Default: {{ al.default_minutes }} min</span>
+                    @if (al.user_timeout_minutes !== null) {
+                      <button type="button" class="edit-link" [disabled]="savingAutoLogout()" (click)="resetAutoLogoutDefault()">
+                        Use default
+                      </button>
+                    } @else {
+                      <span class="al-using-default">· Using default</span>
+                    }
+                  </div>
+                  <button
+                    type="button"
+                    class="btn btn-primary"
+                    [disabled]="savingAutoLogout() || !isValidAutoLogout()"
+                    (click)="saveAutoLogout()"
+                  >
+                    {{ savingAutoLogout() ? 'Saving...' : 'Save timeout' }}
+                  </button>
+                </div>
+              }
+            </div>
+          </div>
+        }
+
+        <div class="sec-card">
+          <div class="sec-head split">
+            <div class="sec-title-row">
+              <span class="sec-icon">
+                <span class="material-symbols-outlined">devices</span>
+              </span>
+              <div>
+                <h2>Active sessions</h2>
+                <p class="muted sec-sub">Devices currently signed into your account.</p>
+              </div>
+            </div>
+            <span class="count-pill mono">{{ (p.sessions || []).length }} active</span>
+          </div>
+
+          <ul class="session-list">
+            @for (s of p.sessions || []; track s.id) {
+              @let dev = parseDevice(s.user_agent);
+              <li class="session-item">
+                <div class="session-left">
+                  <span class="device-tile" [class.current]="s.id === p.current_session_id">
+                    <span class="material-symbols-outlined">{{ dev.icon }}</span>
+                  </span>
+                  <div class="session-meta">
+                    <div class="session-title-row">
+                      <span class="session-title">{{ dev.label }}</span>
+                      @if (s.id === p.current_session_id) {
+                        <span class="status-pill">
+                          <span class="status-dot"></span>
+                          <span>Current</span>
+                        </span>
+                      }
+                    </div>
+                    <div class="session-sub muted mono">
+                      {{ s.ip_address || 'Local network' }} · Last active {{ formatLastUsed(s.last_used_at) }}
+                    </div>
+                  </div>
+                </div>
+
+                <button type="button" class="revoke-btn" (click)="revoke(s.id)">
+                  Revoke
+                </button>
+              </li>
+            }
+          </ul>
+        </div>
+      </section>
+    }
+
+    @if (tab === 'export') {
+      <section class="card section-card">
         <div>
           <h2>Export Chat History</h2>
-          <p class="muted export-sub">Download all of your conversations, messages, and citations locally.</p>
+          <p class="muted export-sub">
+            Download all of your conversations, messages, and source citations locally.
+          </p>
         </div>
         <div class="export-actions">
           <button type="button" class="btn btn-secondary" (click)="exportHistory('json')">
@@ -82,40 +359,10 @@
             <span>Export Markdown</span>
           </button>
         </div>
-      </div>
-    </section>
-
-    <section class="card section-card">
-      <h2>Active Sessions</h2>
-      <div class="table-wrap">
-        <table class="data-table">
-          <thead>
-            <tr>
-              <th>Session</th>
-              <th>IP Address</th>
-              <th>Last Used</th>
-              <th class="right">Action</th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (s of p.sessions || []; track s.id) {
-              <tr>
-                <td>
-                  <div class="ua-text">{{ s.user_agent || 'Browser session' }}</div>
-                  @if (s.id === p.current_session_id) {
-                    <span class="badge badge-primary">Current</span>
-                  }
-                </td>
-                <td class="mono">{{ s.ip_address || '—' }}</td>
-                <td class="mono">{{ s.last_used_at.slice(0, 19).replace('T', ' ') }}</td>
-                <td class="right">
-                  <button type="button" class="btn btn-danger" (click)="revoke(s.id)">Revoke</button>
-                </td>
-              </tr>
-            }
-          </tbody>
-        </table>
-      </div>
-    </section>
+      </section>
+    }
+        </div>
+      }
+    </div>
   }
 </div>

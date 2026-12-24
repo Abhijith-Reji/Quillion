@@ -5,4 +5,5 @@ export const askSchema = z.object({
   question: z.string().trim().min(1).max(4000),
   category_ids: z.array(z.string().uuid()).optional(),
   document_ids: z.array(z.string().uuid()).optional(),
+  replace_last_turn: z.boolean().optional(),
 });

@@ -10,6 +10,10 @@ export class ProfileApiService {
     return firstValueFrom(this.http.patch('/api/me', { display_name: displayName }));
   }
 
+  updateAutoLogout(minutes: number | null): Promise<unknown> {
+    return firstValueFrom(this.http.patch('/api/me', { auto_logout_minutes: minutes }));
+  }
+
   changePassword(currentPassword: string, newPassword: string): Promise<unknown> {
     return firstValueFrom(
       this.http.post('/api/me/password', {

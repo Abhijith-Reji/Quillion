@@ -38,107 +38,144 @@
 
   <section class="auth-form-pane">
     <div class="card auth-card">
-      <div class="tab-bar">
-        <a routerLink="/login" class="tab-link" [class.active]="mode() === 'login'">Sign in</a>
-        <a routerLink="/register" class="tab-link" [class.active]="mode() === 'register'">Create account</a>
+      <div class="auth-switch" role="tablist" aria-label="Authentication mode">
+        <span class="switch-thumb" [class.register]="mode() === 'register'" aria-hidden="true"></span>
+        <a
+          href="/login"
+          role="tab"
+          class="switch-link"
+          [class.active]="mode() === 'login'"
+          [attr.aria-selected]="mode() === 'login'"
+          (click)="switchMode('login', $event)"
+        >
+          Sign in
+        </a>
+        <a
+          href="/register"
+          role="tab"
+          class="switch-link"
+          [class.active]="mode() === 'register'"
+          [attr.aria-selected]="mode() === 'register'"
+          (click)="switchMode('register', $event)"
+        >
+          Create account
+        </a>
       </div>
 
-      <header class="card-head">
-        <h2>{{ mode() === 'login' ? 'Sign in to Quillion' : 'Create your workspace' }}</h2>
-        <p class="muted">
-          {{
-            mode() === 'login'
-              ? 'Enter your LAN workspace credentials to continue.'
-              : 'Create an isolated personal workspace on this LAN instance.'
-          }}
-        </p>
-      </header>
+      <div class="tab-stage">
+        @for (m of [mode()]; track m) {
+          <div
+            class="auth-mode-panel"
+            [class.tab-panel]="hasSwitched()"
+            [class.slide-from-right]="hasSwitched() && m === 'register'"
+            [class.slide-from-left]="hasSwitched() && m === 'login'"
+          >
+            <header class="card-head">
+              <h2>{{ m === 'login' ? 'Sign in to Quillion' : 'Create your workspace' }}</h2>
+              <p class="muted">
+                {{
+                  m === 'login'
+                    ? 'Enter your credentials to continue.'
+                    : 'Create a personal account.'
+                }}
+              </p>
+            </header>
 
-      @if (mode() === 'register' && regClosed()) {
-        <div class="alert-warning">
-          <span class="material-symbols-outlined">lock</span>
-          <span>
-            Account limit reached ({{ currentUsers() }} / {{ maxUsers() }}).
-            Contact an administrator to raise the user limit.
-          </span>
-        </div>
-      }
+            @if (m === 'register' && regClosed()) {
+              <div class="alert-warning">
+                <span class="material-symbols-outlined">lock</span>
+                <span>
+                  Account limit reached ({{ currentUsers() }} / {{ maxUsers() }}).
+                  Contact an administrator to raise the user limit.
+                </span>
+              </div>
+            }
 
-      @if (errorMsg()) {
-        <div class="alert-error">
-          <span class="material-symbols-outlined">error</span>
-          <span>{{ errorMsg() }}</span>
-        </div>
-      }
+            @if (idleNotice() && m === 'login') {
+              <div class="alert-warning">
+                <span class="material-symbols-outlined">schedule</span>
+                <span>You were signed out due to inactivity. Please sign in again.</span>
+              </div>
+            }
 
-      <form class="form-stack" (ngSubmit)="submit()">
-        @if (mode() === 'register') {
-          <label class="field-label">
-            Display name
-            <input
-              class="input"
-              type="text"
-              name="displayName"
-              [(ngModel)]="displayName"
-              placeholder="Alex Mercer"
-              required
-              autocomplete="name"
-            />
-          </label>
+            @if (errorMsg()) {
+              <div class="alert-error">
+                <span class="material-symbols-outlined">error</span>
+                <span>{{ errorMsg() }}</span>
+              </div>
+            }
+
+            <form class="form-stack" (ngSubmit)="submit()">
+              @if (m === 'register') {
+                <label class="field-label">
+                  Display name
+                  <input
+                    class="input"
+                    type="text"
+                    name="displayName"
+                    [(ngModel)]="displayName"
+                    placeholder="Alex Mercer"
+                    required
+                    autocomplete="name"
+                  />
+                </label>
+              }
+
+              <label class="field-label">
+                Email
+                <input
+                  class="input"
+                  type="email"
+                  name="email"
+                  [(ngModel)]="email"
+                  placeholder="you@quillion.lan"
+                  required
+                  autocomplete="email"
+                />
+              </label>
+
+              <label class="field-label">
+                Password
+                <input
+                  class="input"
+                  type="password"
+                  name="password"
+                  [(ngModel)]="password"
+                  [placeholder]="m === 'register' ? '8–72 characters' : 'Enter password'"
+                  required
+                  autocomplete="current-password"
+                />
+              </label>
+
+              <button
+                type="submit"
+                class="btn btn-primary submit-btn"
+                [disabled]="submitting() || (m === 'register' && regClosed())"
+              >
+                @if (submitting()) {
+                  <span>Please wait...</span>
+                } @else {
+                  <span>{{ m === 'login' ? 'Sign in' : 'Create account' }}</span>
+                  <span class="material-symbols-outlined">arrow_forward</span>
+                }
+              </button>
+            </form>
+
+            <footer class="card-foot muted">
+              @if (m === 'login') {
+                Need a local workspace?
+                <a href="/register" class="accent-link" (click)="switchMode('register', $event)">Create account</a>
+              } @else {
+                Already have an account?
+                <a href="/login" class="accent-link" (click)="switchMode('login', $event)">Sign in</a>
+                @if (maxUsers() > 0 && !regClosed()) {
+                  <span class="mono cap-note">· {{ currentUsers() }}/{{ maxUsers() }} accounts used</span>
+                }
+              }
+            </footer>
+          </div>
         }
-
-        <label class="field-label">
-          Email
-          <input
-            class="input"
-            type="email"
-            name="email"
-            [(ngModel)]="email"
-            placeholder="you@quillion.lan"
-            required
-            autocomplete="email"
-          />
-        </label>
-
-        <label class="field-label">
-          Password
-          <input
-            class="input"
-            type="password"
-            name="password"
-            [(ngModel)]="password"
-            [placeholder]="mode() === 'register' ? '8–72 characters' : 'Enter password'"
-            required
-            autocomplete="current-password"
-          />
-        </label>
-
-        <button
-          type="submit"
-          class="btn btn-primary submit-btn"
-          [disabled]="submitting() || (mode() === 'register' && regClosed())"
-        >
-          @if (submitting()) {
-            <span>Please wait...</span>
-          } @else {
-            <span>{{ mode() === 'login' ? 'Sign in' : 'Create account' }}</span>
-            <span class="material-symbols-outlined">arrow_forward</span>
-          }
-        </button>
-      </form>
-
-      <footer class="card-foot muted">
-        @if (mode() === 'login') {
-          Need a local workspace?
-          <a routerLink="/register" class="accent-link">Create account</a>
-        } @else {
-          Already have an account?
-          <a routerLink="/login" class="accent-link">Sign in</a>
-          @if (maxUsers() > 0 && !regClosed()) {
-            <span class="mono cap-note">· {{ currentUsers() }}/{{ maxUsers() }} accounts used</span>
-          }
-        }
-      </footer>
+      </div>
     </div>
   </section>
 </div>

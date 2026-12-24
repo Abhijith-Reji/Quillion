@@ -245,14 +245,17 @@ export async function uploadDocumentVersion(params: {
 
       let nextVersionNumber = 1;
       if (isValidDocId) {
-        const docCheck = await client.query<{ max_v: number }>(
-          `SELECT COALESCE(MAX(v.version_number), 0)::int AS max_v
-           FROM documents d LEFT JOIN document_versions v ON v.document_id = d.id
-           WHERE d.id = $1 AND d.tenant_id = $2 AND d.user_id = $3 GROUP BY d.id`,
+        // Lock parent document row so concurrent version uploads cannot collide on version_number
+        const lockDoc = await client.query<{ id: string }>(
+          `SELECT id FROM documents WHERE id = $1 AND tenant_id = $2 AND user_id = $3 FOR UPDATE`,
           [docId, auth.tenantId, auth.userId],
         );
-        if (docCheck.rowCount === 0) throw new ApiError(404, 'Document not found');
-        nextVersionNumber = docCheck.rows[0]!.max_v + 1;
+        if (lockDoc.rowCount === 0) throw new ApiError(404, 'Document not found');
+        const maxRes = await client.query<{ max_v: number }>(
+          `SELECT COALESCE(MAX(version_number), 0)::int AS max_v FROM document_versions WHERE document_id = $1`,
+          [docId],
+        );
+        nextVersionNumber = (maxRes.rows[0]?.max_v ?? 0) + 1;
       } else {
         const title = (params.requestedTitle || originalFilename.replace(/\.[^.]+$/, '')).slice(0, 255);
         await client.query(
@@ -363,18 +366,17 @@ export async function updateDocument(
 
 export async function purgeDocument(auth: AuthContext, id: string) {
   return withTenantTx(auth, async (client) => {
+    // Lock target document row so concurrent DELETE calls cannot double-decrement quota
+    const docLock = await client.query(
+      `SELECT id FROM documents WHERE id = $1 AND tenant_id = $2 AND user_id = $3 FOR UPDATE`,
+      [id, auth.tenantId, auth.userId],
+    );
+    if (docLock.rowCount === 0) throw new ApiError(404, 'Document not found');
+
     const versionsRes = await client.query<{ file_path: string; size_bytes: string }>(
       `SELECT file_path, size_bytes FROM document_versions WHERE document_id = $1 AND tenant_id = $2 AND user_id = $3`,
       [id, auth.tenantId, auth.userId],
     );
-    if (versionsRes.rowCount === 0) {
-      const check = await client.query(`SELECT 1 FROM documents WHERE id = $1 AND tenant_id = $2 AND user_id = $3`, [
-        id,
-        auth.tenantId,
-        auth.userId,
-      ]);
-      if (check.rowCount === 0) throw new ApiError(404, 'Document not found');
-    }
 
     const freedBytes = versionsRes.rows.reduce((sum, r) => sum + Number(r.size_bytes), 0);
     for (const v of versionsRes.rows) {

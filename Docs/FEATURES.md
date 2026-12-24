@@ -1,7 +1,6 @@
 # Quillion — Feature Tracker & Change Log
 
 **Spec Baseline:** Quillion PRD v2.1 (`https://quillion.lan`)  
-**UI Reference:** [Quillion RAG Assistant UI (Stitch)](https://stitch.google.com/projects/5543222027892666159)  
 **Last Updated:** 2026-12-24
 
 This file tracks all baseline features, additions, and spec changes outside the original `.docx` / `.pptx` files so requirements stay synchronized across docs, Stitch UI, API, and Angular frontend.
@@ -9,6 +8,7 @@ This file tracks all baseline features, additions, and spec changes outside the 
 ---
 
 ## Status Legend
+
 - `Planned (Phase N)` — Approved for build, not yet implemented
 - `In Progress` — Currently being built
 - `Done` — Implemented and verified
@@ -20,7 +20,7 @@ This file tracks all baseline features, additions, and spec changes outside the 
 ## Feature Registry
 
 | ID | Feature | Phase | Stitch UI | Status | Notes |
-|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- |
 | F-01 | Auth: Login, Register, Logout, Refresh (`quillion_rt`, EdDSA JWT, Web Locks `quillion-auth-refresh`) | Phase 1 | `AuthLogin.html` | Done (Code & Build) | In-memory JWT Signal; rotating opaque refresh cookie with reuse detection. |
 | F-02 | Public registration outside login + `max_users` limit (default `10`, admin-editable) | Phase 1 | `AuthLogin.html` / `AiSettings.html` | Done (Code & Build) | Atomic check using `SELECT ... FOR UPDATE` on `instance_ai_config` during `POST /api/auth/register`. |
 | F-03 | Seeded `admin` user script (`npm run seed:admin`) | Phase 1 | N/A (CLI script) | Done (Code & Build) | Env-driven (`ADMIN_EMAIL`, `ADMIN_PASSWORD`, `ADMIN_DISPLAY_NAME`); registration always forces `role = 'user'`. |
@@ -34,22 +34,37 @@ This file tracks all baseline features, additions, and spec changes outside the 
 | F-11 | Inline document preview (PDF HTTP `Range`, sanitized MD/TXT/DOCX) + citation deep-linking | Phase 2 | `DocumentDetail.html` | Done (Code & Build) | `/preview` + `/chunks` endpoints, PDF `#page=N`, highlighted cited chunk tab, download button. |
 | F-12 | Category CRUD + protected `General` + transactional chunk `category_id` sync | Phase 1 (basic) / Phase 2 (full) | `Categories.html` | Done (Code & Build) | Case-insensitive unique index `(tenant_id, user_id, LOWER(name))`; move category dropdown on `/documents/:id`. |
 | F-13 | Soft deactivate & transactional hard purge via `file_cleanup_outbox` | Phase 2 | `DocumentsLibrary.html` | Done (Code & Build) | Decrements `users.storage_used_bytes` atomically; background sweeper removes files. |
-| F-14 | Profile, password change, active sessions revoke, chat history export | Phase 2 | `ProfileSecurity.html` | Done (Code & Build) | Export JSON/Markdown via `GET /api/conversations/export?format=json|md`. |
-| F-15 | 25–30 question retrieval `eval/` harness (Hit Rate@5, MRR) & p50/p95 benchmarks | Phase 3 | N/A | Planned (Phase 3) | Includes 5 negative ("not found") questions. |
-| F-16 | Nightly backup (`pg_dump` + uploads sync), JWT key rotation & GitHub Actions CI | Phase 3 | N/A | Planned (Phase 3) | Public-repo safe CI (no self-hosted runner). |
+| F-14 | Profile, password change, active sessions revoke, chat history export | Phase 2 | `ProfileSecurity.html` | Done (Code & Build) | Export JSON/Markdown via `GET /api/conversations/export?format=json | md`. |
+| F-15 | 25–30 question retrieval `eval/` harness (Hit Rate@5, MRR) & p50/p95 benchmarks | Phase 3 | N/A | Done (Ready to Run) | 28-question multi-format suite (`eval/`) incl. 2 follow-ups & 5 negative cases. |
+| F-16 | Nightly backup (`pg_dump` + uploads sync), JWT key rotation & GitHub Actions CI | Phase 3 | N/A | Done | `backup.ps1`/`.sh`, `restore.sh`, `rotate-jwt-key.mjs`, and `ubuntu-latest` CI workflow. |
 | F-17 | Organization / Team mode, OCR for scanned PDFs, Electron desktop wrapper | Phase 4 | — | Deferred | Post-v1 roadmap. |
 
 ---
 
 ## Change Log
 
+### 2026-12-24 — Phase 3 Complete (PRD Gaps G-1–G-7, Tests, Eval Harness, Ops Scripts & CI)
+
+- **G-1:** Added embedding drift stats (`active_chunks`, `mismatched_chunks`, `active_documents`) and `POST /api/admin/reindex` + Admin Settings UI button.
+- **G-2:** Added multi-select **Documents scope** popover in `/chat` wired to backend `document_ids`.
+- **G-3:** Added `chunk_size` and `chunk_overlap` controls in Workspace Settings.
+- **G-4:** Switched DOCX chunking to `mammoth.convertToHtml()` preserving `<h1>`–`<h3>` headings in `metadata_json`.
+- **G-5:** Added tighter per-route rate limits (`auth` `15/min`, `upload` `20/min`, `chat` `30/min`).
+- **G-6:** Added `core/auth/error.interceptor.ts` registered alongside `authInterceptor`.
+- **G-7:** Added optional `JWT_PREV_PUBLIC_KEY_PATH` fallback in `jwt.ts` for zero-downtime key rotation.
+- **Tests:** Added `node:test` suites for `ssrf`, `crypto`, `jwt`, `chunker`, and `SafeMarkdownPipe`.
+- **Eval:** Added `eval/` corpus (`.md`, `.txt`, text-layer `.pdf`), 28 curated questions (incl. 2 follow-ups & 5 negative cases), and `npm run eval:retrieval`.
+- **Ops & CI:** Added `backup.ps1`, `backup.sh`, `restore.sh`, `rotate-jwt-key.mjs`, and public-repo safe `.github/workflows/ci.yml` (`ubuntu-latest` only).
+
 ### 2026-12-24 — Module Symmetry, Docs Cleanup & API Reference
+
 - Extracted `apps/api/src/modules/chat/chat.service.ts` so all 7 backend modules follow `<domain>.{routes,schemas,service}.ts`.
 - Removed duplicate `Docs/assets/` folder; `README.md` now references the Angular app's brand SVGs directly under `apps/web/public/assets/brand/`.
 - Added inline helper note under Admin Settings API key clarifying it sends `Authorization: Bearer <key>` to an allowlisted Ollama-compatible endpoint.
 - Added [Docs/ARCHITECTURE.md](./ARCHITECTURE.md) and [Docs/API.md](./API.md) for GitHub-readable technical documentation.
 
 ### 2026-12-24 — Architecture Refactor, Dark-Mode Only & Status Pill Removal
+
 - **Backend (`apps/api/src/`):** Refactored flat `routes/` into domain modules (`modules/<domain>/<domain>.{routes,schemas,service}.ts`), moved `env.ts` → `config/env.ts`, and removed redundant `services/crypto-bridge.ts`.
 - **Frontend (`apps/web/src/app/`):**
   - Split every Angular component (`shell`, `auth`, `chat`, `history`, `documents`, `document-detail`, `categories`, `settings`, `profile`) into separate `.ts`, `.html`, and `.scss` files (`templateUrl`, `styleUrl`).
@@ -58,6 +73,7 @@ This file tracks all baseline features, additions, and spec changes outside the 
   - **Removed sidebar `HTTPS LAN · Ollama Online` status pill** and its `/api/health` fetch from the shell.
 
 ### 2026-12-24 — Phase 2 Complete (Preview, Versioning, Chat History Page, Safe Markdown & Export)
+
 - Added `GET /api/documents/:id/versions/:versionId/preview` (PDF/MD/TXT/DOCX), `GET /api/documents/:id/versions/:versionId/chunks`, and `?download=1` on `/file`.
 - Added `GET /api/conversations/export?format=json|md` (RLS-scoped personal export).
 - Added `/documents/:id` (`DocumentDetailPage`) matching Stitch `DocumentDetail.html` with inline preview, citation deep-linking (`?version=&page=&heading=&chunk=`), non-blocking version history, Upload New Version, retry, category move (chunk sync), deactivate, and hard purge.
@@ -66,6 +82,7 @@ This file tracks all baseline features, additions, and spec changes outside the 
 - Upgraded `/documents` with category filter, sort selector, and links to `/documents/:id`.
 
 ### 2026-12-24 — Sidebar Chat History (Select, Hover Rename & Delete)
+
 - **Source:** User update + Stitch `RagChat.html` / `ChatHistory.html`.
 - **Change:** Promoted interactive sidebar chat history into **Phase 1**:
   - Clicking any past session in the left sidebar (`Recent Chats`) loads and resumes that thread (`GET /api/conversations/:id`).
@@ -74,6 +91,7 @@ This file tracks all baseline features, additions, and spec changes outside the 
 - **Database Impact:** None—existing `conversations` (`id, tenant_id, user_id, title, scope_json, is_pinned, created_at, updated_at`) and `messages` (`ON DELETE CASCADE`) tables already support this cleanly.
 
 ### 2026-12-24 — Registration Limit, Seeded Admin & Admin Storage/API Key Controls
+
 - **Source:** User update.
 - **Changes:**
   - Public registration accessible outside `/login` (with link/toggle to `/register`).
@@ -83,6 +101,7 @@ This file tracks all baseline features, additions, and spec changes outside the 
 - **Database Impact:** Add `max_users INTEGER NOT NULL DEFAULT 10 CHECK (max_users >= 1)` to `instance_ai_config`.
 
 ### 2026-12-24 — Spec Alignment (v2.0 → v2.1 Quillion) & Dev Environment Notes
+
 - Locked branding & identifiers to **Quillion v2.1** (`https://quillion.lan`, `quillion_rt`, `quillion-auth-refresh`), superseding `Private RAG Application` / `VaultRAG LAN` / `ai.lan` / `rag_rt` from the v2.0 PDF.
 - **Minor Stitch vs. Brand Token Note:** Stitch `DESIGN.md` currently uses `--primary: #2ea078` (muted emerald), whereas the brand tokens snippet uses `--q-accent: #34d399` (dark) / `#047857` (light). Standardize on `--q-accent: #34d399` / `#047857` in Angular `styles.scss` (or update Stitch `DESIGN.md` to match).
 - **Local Dev Hardware Note:** Docker host has 8 CPUs, ~11.5 GB RAM, Intel UHD integrated graphics (CPU-only Ollama), `C:` 11.4 GB free vs `D:` 65 GB free. Recommended dev models: `nomic-embed-text` (768d) + `qwen2.5:3b` (Q4_K_M).

@@ -68,6 +68,8 @@ docker compose --env-file .env -f infra/docker-compose.yml ps
 ```
 Expected running services: `quillion-postgres` (`healthy`), `quillion-ollama`, `quillion-api`, `quillion-caddy`. (`quillion-web-build` exits `0` after copying the Angular build—that is normal.)
 
+> For **Dev hot-reload start/stop**, restarting without rebuilding, and full uninstall commands, see [Docs/LIFECYCLE.md](./LIFECYCLE.md).
+
 ---
 
 ## 5. Trust Local HTTPS Certificate (Remove Browser "Not secure" Warning)
@@ -158,3 +160,24 @@ Inside Quillion → **AI Settings** (Admin-Only section), you can:
 - **Document stuck in `Failed` with embedding error:** Verify `nomic-embed-text` appears in `ollama list`, then click **Retry** on the document row.
 - **Scanned/image-only PDF fails:** Expected in v1—OCR is deferred to Phase 4. Use a text-layer PDF, DOCX, TXT, or MD file.
 - **First chat reply takes a few seconds:** Normal on CPU-only inference while `qwen2.5:3b` loads into RAM. Subsequent replies stay warm for `30m` (`OLLAMA_KEEP_ALIVE=30m`).
+
+---
+
+## 10. Backups, Restore & JWT Key Rotation
+### Backup (Windows PowerShell)
+```powershell
+.\infra\scripts\backup.ps1
+```
+Writes `quillion-db-<timestamp>.dump` and `quillion-uploads-<timestamp>.tar.gz` into `..\..\quillion-backups\` (outside Git) and prunes backups older than 14 days.
+
+### Backup / Restore (Linux / bash)
+```bash
+bash infra/scripts/backup.sh
+bash infra/scripts/restore.sh <path-to-db.dump> <path-to-uploads.tar.gz>
+```
+
+### Zero-Downtime JWT Key Rotation
+```powershell
+npm run rotate:jwt
+```
+Backs up the previous public key to `secrets/jwt-ed25519-public-prev.pem`, generates a new Ed25519 keypair (keeping `master.key` untouched), and prints the new `JWT_KID` and `JWT_PREV_PUBLIC_KEY_PATH` to add to `.env` before restarting `quillion-api`.

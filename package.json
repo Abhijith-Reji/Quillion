@@ -5,9 +5,12 @@
   "description": "Quillion — Self-hosted Private LAN RAG Knowledge Assistant",
   "scripts": {
     "gen:keys": "node infra/scripts/generate-keys.mjs",
+    "rotate:jwt": "node infra/scripts/rotate-jwt-key.mjs",
     "dev:api": "npm --prefix apps/api run dev",
     "build:api": "npm --prefix apps/api run build",
     "typecheck:api": "npm --prefix apps/api run typecheck",
+    "test:api": "npm --prefix apps/api test",
+    "eval:retrieval": "node --import ./apps/api/node_modules/tsx/dist/loader.mjs eval/run-eval.ts",
     "migrate": "npm --prefix apps/api run migrate",
     "seed:admin": "npm --prefix apps/api run seed:admin",
     "dev:web": "npm --prefix apps/web run start",

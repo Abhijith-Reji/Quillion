@@ -65,9 +65,10 @@ services:
       JWT_KID: ${JWT_KID:-quillion-2026-01}
       JWT_ACCESS_TTL_SECONDS: ${JWT_ACCESS_TTL_SECONDS:-900}
       JWT_REFRESH_TTL_SECONDS: ${JWT_REFRESH_TTL_SECONDS:-604800}
-      JWT_PRIVATE_KEY_PATH: /run/secrets/jwt_private_key
-      JWT_PUBLIC_KEY_PATH: /run/secrets/jwt_public_key
-      MASTER_KEY_PATH: /run/secrets/master_key
+      JWT_PRIVATE_KEY_PATH: /run/secrets/quillion/jwt-ed25519-private.pem
+      JWT_PUBLIC_KEY_PATH: /run/secrets/quillion/jwt-ed25519-public.pem
+      JWT_PREV_PUBLIC_KEY_PATH: /run/secrets/quillion/jwt-ed25519-public-prev.pem
+      MASTER_KEY_PATH: /run/secrets/quillion/master.key
       OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://ollama:11434}
       OLLAMA_ALLOWED_HOSTS: ${OLLAMA_ALLOWED_HOSTS:-ollama:11434,host.docker.internal:11434,localhost:11434,127.0.0.1:11434}
       DEFAULT_LLM_MODEL: ${DEFAULT_LLM_MODEL:-qwen2.5:3b}
@@ -77,10 +78,7 @@ services:
       OLLAMA_KEEP_ALIVE: ${OLLAMA_KEEP_ALIVE:-30m}
     volumes:
       - uploads_data:/data/uploads
-    secrets:
-      - jwt_private_key
-      - jwt_public_key
-      - master_key
+      - ../secrets:/run/secrets/quillion:ro
     networks:
       - internal_net
 
@@ -110,14 +108,6 @@ services:
     restart: "no"
     volumes:
       - web_dist:/out
-
-secrets:
-  jwt_private_key:
-    file: ../secrets/jwt-ed25519-private.pem
-  jwt_public_key:
-    file: ../secrets/jwt-ed25519-public.pem
-  master_key:
-    file: ../secrets/master.key
 
 volumes:
   pgdata:

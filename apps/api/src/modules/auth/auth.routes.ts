@@ -18,7 +18,7 @@ import {
   registerUser,
   revokeUserSession,
   rotateRefreshToken,
-  updateDisplayName,
+  updateUserProfile,
 } from './auth.service.js';
 
 function setRefreshCookie(reply: FastifyReply, rawToken: string): void {
@@ -45,7 +45,7 @@ function clearRefreshCookie(reply: FastifyReply): void {
 export async function authRoutes(app: FastifyInstance): Promise<void> {
   app.get('/api/auth/registration-status', () => getRegistrationStatus());
 
-  app.post('/api/auth/register', async (req, reply) => {
+  app.post('/api/auth/register', { config: { rateLimit: { max: 15, timeWindow: '1 minute' } } }, async (req, reply) => {
     const body = registerSchema.parse(req.body);
     const result = await registerUser({
       email: body.email,
@@ -58,7 +58,7 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
     reply.code(201).send({ access_token: result.access_token, user: result.user });
   });
 
-  app.post('/api/auth/login', async (req, reply) => {
+  app.post('/api/auth/login', { config: { rateLimit: { max: 15, timeWindow: '1 minute' } } }, async (req, reply) => {
     const body = loginSchema.parse(req.body);
     const result = await loginUser({
       email: body.email,
@@ -99,7 +99,7 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
 
   app.patch('/api/me', { preHandler: [requireActiveSession] }, (req) => {
     const body = updateProfileSchema.parse(req.body);
-    return updateDisplayName(req.auth!, body.display_name);
+    return updateUserProfile(req.auth!, body);
   });
 
   app.post('/api/me/password', { preHandler: [requireActiveSession] }, (req) => {

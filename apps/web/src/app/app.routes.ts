@@ -29,10 +29,6 @@ export const routes: Routes = [
         loadComponent: () => import('./features/chat/chat.page').then((m) => m.ChatPage),
       },
       {
-        path: 'history',
-        loadComponent: () => import('./features/history/history.page').then((m) => m.HistoryPage),
-      },
-      {
         path: 'documents',
         loadComponent: () => import('./features/documents/documents.page').then((m) => m.DocumentsPage),
       },

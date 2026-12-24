@@ -1,0 +1,42 @@
+@if (dialog.state(); as s) {
+  <div class="backdrop" (click)="dialog.close(false)" role="presentation">
+    <div
+      class="dialog"
+      role="alertdialog"
+      aria-modal="true"
+      aria-labelledby="q-confirm-title"
+      aria-describedby="q-confirm-msg"
+      (click)="$event.stopPropagation()"
+    >
+      <div class="dialog-head">
+        <h2 id="q-confirm-title">{{ s.title }}</h2>
+        <button
+          type="button"
+          class="close-btn"
+          (click)="dialog.close(false)"
+          aria-label="Close dialog"
+        >
+          <span class="material-symbols-outlined">close</span>
+        </button>
+      </div>
+
+      <p id="q-confirm-msg" class="dialog-msg">{{ s.message }}</p>
+
+      <div class="dialog-actions">
+        <button type="button" class="action-btn cancel" (click)="dialog.close(false)">
+          {{ s.cancelLabel }}
+        </button>
+        <button
+          type="button"
+          class="action-btn confirm"
+          [class.danger]="s.tone === 'danger'"
+          [class.warning]="s.tone === 'warning'"
+          [class.default]="s.tone === 'default'"
+          (click)="dialog.close(true)"
+        >
+          {{ s.confirmLabel }}
+        </button>
+      </div>
+    </div>
+  </div>
+}

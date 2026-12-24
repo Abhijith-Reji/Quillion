@@ -1,3 +1,18 @@
+export interface AutoLogoutPolicy {
+  enabled: boolean;
+  timeout_minutes: number;
+  user_timeout_minutes: number | null;
+  default_minutes: number;
+  min_minutes: number;
+  max_minutes: number;
+}
+
+export interface AutoLogoutLimits {
+  min_minutes: number;
+  max_minutes: number;
+  default_minutes: number;
+}
+
 export interface UserProfile {
   id: string;
   tenant_id: string;
@@ -11,6 +26,7 @@ export interface UserProfile {
   current_session_id?: string;
   created_at?: string;
   sessions?: AuthSessionRow[];
+  auto_logout?: AutoLogoutPolicy;
 }
 
 export interface AuthSessionRow {
@@ -156,6 +172,9 @@ export interface AdminAiConfig {
   embedding_dim: number;
   default_num_ctx: number;
   max_users: number;
+  auto_logout_enabled: boolean;
+  default_auto_logout_minutes: number;
+  auto_logout_limits?: AutoLogoutLimits;
   updated_at: string;
 }
 

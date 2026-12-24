@@ -72,7 +72,9 @@ async function claimAndRunOneIngestionJob(logger: FastifyBaseLogger): Promise<bo
           [job.id, message.slice(0, 1000)],
         );
         await client.query(
-          `UPDATE document_versions SET status = 'failed', error_message = $2 WHERE id = $1`,
+          `UPDATE document_versions
+           SET status = 'failed', error_message = $2
+           WHERE id = $1 AND status = 'processing'`,
           [job.version_id, message.slice(0, 1000)],
         );
       } else {

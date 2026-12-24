@@ -1,0 +1,51 @@
+<div class="q-select" [class.open]="open()" [class.field]="variant() === 'field'">
+  <button
+    type="button"
+    class="trigger"
+    [class.pill]="variant() === 'pill'"
+    [class.field]="variant() === 'field'"
+    [disabled]="disabled()"
+    [attr.aria-label]="ariaLabel() || placeholder()"
+    [attr.aria-expanded]="open()"
+    aria-haspopup="listbox"
+    (click)="toggle()"
+    (keydown)="onKeyDown($event)"
+  >
+    <span class="label truncate" [class.placeholder]="!hasSelection()">{{ selectedLabel() }}</span>
+    <span class="material-symbols-outlined caret" [class.rotated]="open()">expand_more</span>
+  </button>
+
+  @if (open()) {
+    <ul
+      class="menu"
+      role="listbox"
+      [class.up]="placement() === 'up'"
+      [class.right]="menuAlign() === 'right'"
+      [attr.aria-label]="ariaLabel() || placeholder()"
+    >
+      @if (options().length === 0) {
+        <li class="menu-empty">No options available</li>
+      } @else {
+        @for (opt of options(); track opt.value; let i = $index) {
+          <li
+            role="option"
+            class="option"
+            [class.selected]="opt.value === value()"
+            [class.highlighted]="i === activeIndex()"
+            [attr.aria-selected]="opt.value === value()"
+            (mouseenter)="activeIndex.set(i)"
+            (click)="choose(opt)"
+          >
+            <span class="opt-label truncate">{{ opt.label }}</span>
+            @if (opt.badge) {
+              <span class="opt-badge mono">{{ opt.badge }}</span>
+            }
+            @if (opt.value === value()) {
+              <span class="material-symbols-outlined check">check</span>
+            }
+          </li>
+        }
+      }
+    </ul>
+  }
+</div>

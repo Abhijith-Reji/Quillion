@@ -2,11 +2,10 @@
   <header class="page-head">
     <div>
       <h1>Documents Library</h1>
-      <p class="muted">Upload PDF (text-layer), DOCX, TXT, or Markdown files (50 MB max per file).</p>
     </div>
-    <button type="button" class="btn btn-primary" (click)="showUpload.set(!showUpload())">
+    <button type="button" class="btn btn-primary" (click)="openUpload()">
       <span class="material-symbols-outlined">upload_file</span>
-      <span>{{ showUpload() ? 'Close Upload' : 'Upload Document' }}</span>
+      <span>Upload document</span>
     </button>
   </header>
 
@@ -24,41 +23,125 @@
   }
 
   @if (showUpload()) {
-    <section class="card upload-card">
-      <h3>Upload to your workspace</h3>
-      <div class="upload-grid">
-        <label class="field-label">
-          File (PDF, DOCX, TXT, MD)
-          <input class="input" type="file" accept=".pdf,.docx,.txt,.md,.markdown" (change)="onFileSelected($event)" />
-        </label>
-        <label class="field-label">
-          Category
-          <select class="select" [(ngModel)]="uploadCategoryId">
-            @for (cat of catService.categories(); track cat.id) {
-              @if (cat.is_active) {
-                <option [value]="cat.id">{{ cat.name }}</option>
-              }
-            }
-          </select>
-        </label>
-        <label class="field-label">
-          Title (optional)
-          <input class="input" type="text" [(ngModel)]="uploadTitle" placeholder="Defaults to filename" />
-        </label>
-      </div>
-      <div class="upload-foot">
-        <span class="muted mono">
-          @if (selectedFile) {
-            {{ selectedFile.name }} · {{ fmtBytes(selectedFile.size) }}
-          } @else {
-            No file selected
-          }
-        </span>
-        <button type="button" class="btn btn-primary" [disabled]="!selectedFile || uploading()" (click)="upload()">
-          {{ uploading() ? 'Uploading...' : 'Queue Ingestion' }}
-        </button>
-      </div>
-    </section>
+    <div class="modal-backdrop" (click)="closeUpload()" role="presentation">
+      <form
+        class="modal-card"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="upload-doc-title"
+        (click)="$event.stopPropagation()"
+        (ngSubmit)="upload()"
+      >
+        <div class="modal-head">
+          <div class="modal-title-row">
+            <span class="upload-icon-tile">
+              <span class="material-symbols-outlined">upload_file</span>
+            </span>
+            <div>
+              <h2 id="upload-doc-title">Upload document</h2>
+              <p class="muted modal-sub">PDF (text-layer), DOCX, TXT, or MD · Max 50 MB.</p>
+            </div>
+          </div>
+          <button
+            type="button"
+            class="btn btn-ghost btn-icon"
+            [disabled]="uploading()"
+            (click)="closeUpload()"
+            aria-label="Close"
+          >
+            <span class="material-symbols-outlined">close</span>
+          </button>
+        </div>
+
+        @if (dialogError()) {
+          <div class="alert-error">
+            <span class="material-symbols-outlined">error</span>
+            <span>{{ dialogError() }}</span>
+          </div>
+        }
+
+        <input
+          #filePicker
+          type="file"
+          class="hidden-file"
+          accept=".pdf,.docx,.txt,.md,.markdown"
+          (change)="onFileSelected($event)"
+        />
+
+        @if (selectedFile; as file) {
+          <div class="file-chip">
+            <span class="file-chip-icon">
+              <span class="material-symbols-outlined">description</span>
+            </span>
+            <div class="file-chip-meta">
+              <span class="file-chip-name truncate">{{ file.name }}</span>
+              <span class="file-chip-size mono muted">{{ fmtBytes(file.size) }}</span>
+            </div>
+            <button
+              type="button"
+              class="btn btn-ghost btn-icon"
+              (click)="clearFile()"
+              [disabled]="uploading()"
+              title="Remove file"
+            >
+              <span class="material-symbols-outlined">close</span>
+            </button>
+          </div>
+        } @else {
+          <div
+            class="dropzone"
+            [class.active]="dragActive()"
+            role="button"
+            tabindex="0"
+            (click)="filePicker.click()"
+            (keydown.enter)="filePicker.click()"
+            (keydown.space)="$event.preventDefault(); filePicker.click()"
+            (dragover)="onDragOverDropzone($event)"
+            (dragleave)="dragActive.set(false)"
+            (drop)="onDropFile($event)"
+          >
+            <span class="drop-icon">
+              <span class="material-symbols-outlined">cloud_upload</span>
+            </span>
+            <span class="drop-title">Drop your file here, or <span class="drop-accent">browse</span></span>
+            <span class="drop-hint muted">PDF, DOCX, TXT, or Markdown · up to 50 MB</span>
+          </div>
+        }
+
+        <div class="modal-fields">
+          <label class="field-label">
+            <span>Category</span>
+            <app-select
+              [options]="uploadCategoryOptions()"
+              [(value)]="uploadCategoryId"
+              variant="field"
+              placeholder="Select category"
+              ariaLabel="Upload category"
+            />
+          </label>
+          <label class="field-label">
+            <span>Title (optional)</span>
+            <input
+              class="input"
+              type="text"
+              name="uploadTitle"
+              [(ngModel)]="uploadTitle"
+              placeholder="Defaults to filename"
+            />
+          </label>
+        </div>
+
+        <div class="modal-foot">
+          <button type="button" class="btn btn-secondary" [disabled]="uploading()" (click)="closeUpload()">
+            Cancel
+          </button>
+          <button type="submit" class="btn btn-primary" [disabled]="!selectedFile || uploading()">
+            <span class="material-symbols-outlined">upload</span>
+            <span>{{ uploading() ? 'Uploading...' : 'Upload' }}</span>
+          </button>
+        </div>
+      </form>
+    </div>
   }
 
   <div class="toolbar">
@@ -70,18 +153,18 @@
         (ngModelChange)="load()"
         placeholder="Search title or filename..."
       />
-      <select class="select filter-select" [(ngModel)]="categoryFilter" (ngModelChange)="load()" aria-label="Filter by category">
-        <option value="">All categories</option>
-        @for (cat of catService.categories(); track cat.id) {
-          <option [value]="cat.id">{{ cat.name }}</option>
-        }
-      </select>
-      <select class="select filter-select" [(ngModel)]="sortOrder" (ngModelChange)="load()" aria-label="Sort documents">
-        <option value="newest">Newest</option>
-        <option value="oldest">Oldest</option>
-        <option value="title">Title (A–Z)</option>
-        <option value="size">Largest</option>
-      </select>
+      <app-select
+        [options]="filterCategoryOptions()"
+        [value]="categoryFilter"
+        (valueChange)="onCategoryFilterChange($event)"
+        ariaLabel="Filter by category"
+      />
+      <app-select
+        [options]="sortOptions"
+        [value]="sortOrder"
+        (valueChange)="onSortChange($event)"
+        ariaLabel="Sort documents"
+      />
     </div>
     <div class="chips">
       @for (s of statuses; track s) {
@@ -147,7 +230,7 @@
                 >
                   <span class="material-symbols-outlined">{{ doc.is_active ? 'visibility_off' : 'visibility' }}</span>
                 </button>
-                <button type="button" class="btn btn-danger btn-icon" title="Hard purge" (click)="purge(doc)">
+                <button type="button" class="btn btn-danger btn-icon" title="Delete" (click)="purge(doc)">
                   <span class="material-symbols-outlined">delete_forever</span>
                 </button>
               </td>

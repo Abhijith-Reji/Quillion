@@ -31,6 +31,7 @@ const envSchema = z.object({
   JWT_REFRESH_TTL_SECONDS: z.coerce.number().int().positive().default(604800),
   JWT_PRIVATE_KEY_PATH: z.string().default('./secrets/jwt-ed25519-private.pem'),
   JWT_PUBLIC_KEY_PATH: z.string().default('./secrets/jwt-ed25519-public.pem'),
+  JWT_PREV_PUBLIC_KEY_PATH: z.string().optional(),
 
   MASTER_KEY_PATH: z.string().default('./secrets/master.key'),
 
@@ -57,6 +58,10 @@ export function getEnv(): AppEnv {
     cachedEnv = envSchema.parse(process.env);
   }
   return cachedEnv;
+}
+
+export function resetEnvCache(): void {
+  cachedEnv = null;
 }
 
 export function readSecretFile(filePath: string): string {

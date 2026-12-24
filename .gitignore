@@ -23,6 +23,8 @@ secrets/
 /data/
 /uploads/
 /ollama-models/
+/quillion-backups/
+eval/last-report.json
 *.log
 *.tmp
 *.bak

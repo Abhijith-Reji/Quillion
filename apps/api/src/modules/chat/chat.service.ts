@@ -20,6 +20,7 @@ export interface AskChatInput {
   question: string;
   category_ids?: string[];
   document_ids?: string[];
+  replace_last_turn?: boolean;
 }
 
 export interface ChatSseCallbacks {
@@ -46,6 +47,20 @@ export async function prepareChatTurn(auth: AuthContext, input: AskChatInput) {
         [convId, auth.tenantId, auth.userId],
       );
       if (exists.rowCount === 0) throw new ApiError(404, 'Conversation not found');
+
+      if (input.replace_last_turn) {
+        // Remove the previous trailing assistant/user pair before regenerating
+        await client.query(
+          `DELETE FROM messages
+           WHERE id IN (
+             SELECT id FROM messages
+             WHERE conversation_id = $1 AND tenant_id = $2 AND user_id = $3
+             ORDER BY created_at DESC
+             LIMIT 2
+           )`,
+          [convId, auth.tenantId, auth.userId],
+        );
+      }
     } else {
       const created = await client.query<{ id: string }>(
         `INSERT INTO conversations (tenant_id, user_id, title, scope_json)
@@ -119,7 +134,13 @@ export async function runChatTurn(params: {
 
   const standaloneQuery =
     history.length > 0
-      ? await rewriteFollowUpQuery(history, input.question, wsSettings.llm_model)
+      ? await rewriteFollowUpQuery(
+          history,
+          input.question,
+          wsSettings.llm_model,
+          wsSettings.max_context_tokens,
+          signal,
+        )
       : input.question;
 
   const retrieval = await retrieveHybridContext({

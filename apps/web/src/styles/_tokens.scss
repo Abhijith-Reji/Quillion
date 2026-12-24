@@ -1,0 +1,74 @@
+/* =============================================================================
+ * Quillion — Single Source of Truth Theme Tokens
+ * Change colors, typography, radii, or shadows HERE to re-theme the entire app.
+ * Do NOT hardcode hex/rgba colors in component stylesheets.
+ * ============================================================================= */
+
+:root {
+  /* Surfaces & Neutrals (Default Dark Theme — neutral charcoal) */
+  --q-bg-base: #141413;
+  --q-bg-surface: #1f1f1e;
+  --q-bg-elevated: #292927;
+  --q-bg-hover: #31312e;
+  --q-border: #343431;
+  --q-border-subtle: #282825;
+
+  /* Text */
+  --q-text-primary: #f4f4f2;
+  --q-text-muted: #a3a39e;
+  --q-text-subtle: #787872;
+
+  /* Brand Accent (Emerald) */
+  --q-primary: #2ea078;
+  --q-primary-hover: #34d399;
+  --q-on-primary: #141413;
+  --q-primary-container: #0f3829;
+  --q-on-primary-container: #8ee3c0;
+
+  /* Chat Surfaces */
+  --q-user-bubble-bg: #262624;
+  --q-user-bubble-border: #343431;
+  --q-composer-bg: #1f1f1e;
+  --q-composer-border: #343431;
+  --q-composer-focus: #2ea078;
+  --q-stop-btn-bg: #f4f4f2;
+  --q-stop-btn-fg: #141413;
+  --q-stop-btn-ring: rgba(244, 244, 242, 0.16);
+  --q-stop-btn-ring-peak: rgba(244, 244, 242, 0.34);
+
+  /* Status & Semantic Alerts */
+  --q-status-active-bg: #0f3829;
+  --q-status-active-text: #34d399;
+  --q-status-active-dot: #34d399;
+
+  --q-warning: #f59e0b;
+  --q-on-warning: #1f1f1e;
+  --q-warning-container: #502400;
+  --q-on-warning-container: #ffdcc7;
+
+  --q-error: #ff5449;
+  --q-on-error: #141413;
+  --q-error-container: #690005;
+  --q-on-error-container: #ffdad6;
+
+  /* Document Preview Paper Surface (PDF canvas background) */
+  --q-preview-paper: #ffffff;
+
+  /* Typography */
+  --q-font-display: 'Space Grotesk', system-ui, sans-serif;
+  --q-font-body: 'Inter', system-ui, -apple-system, sans-serif;
+  --q-font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
+
+  /* Radii */
+  --q-radius-sm: 4px;
+  --q-radius: 6px;
+  --q-radius-md: 8px;
+  --q-radius-lg: 12px;
+  --q-radius-xl: 18px;
+  --q-radius-pill: 9999px;
+
+  /* Elevation & Shadows */
+  --q-shadow-composer: 0 8px 28px rgba(0, 0, 0, 0.28);
+  --q-shadow-popover: 0 12px 32px rgba(0, 0, 0, 0.42);
+  --q-backdrop: rgba(0, 0, 0, 0.62);
+}

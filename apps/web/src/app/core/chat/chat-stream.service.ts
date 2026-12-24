@@ -7,6 +7,7 @@ export interface AskPayload {
   question: string;
   category_ids?: string[];
   document_ids?: string[];
+  replace_last_turn?: boolean;
 }
 
 export interface StreamHandlers {

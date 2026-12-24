@@ -1,10 +1,7 @@
 <div class="chat-layout">
-  <header class="chat-header">
-    <div class="head-left">
+  @if (activeTitle()) {
+    <header class="chat-header">
       <h1>{{ activeTitle() }}</h1>
-      @if (lastRetrievalMs() !== null) {
-        <span class="badge badge-neutral mono">retrieval {{ lastRetrievalMs() }} ms</span>
-      }
       @if (convService.activeConversationId()) {
         <button
           type="button"
@@ -15,43 +12,29 @@
           <span class="material-symbols-outlined" [class.pinned-icon]="activePinned()">push_pin</span>
         </button>
       }
-    </div>
-    <div class="head-right">
-      <label class="scope-wrap">
-        <span class="material-symbols-outlined scope-icon">filter_list</span>
-        <select class="select scope-select" [(ngModel)]="selectedCategoryId" aria-label="Scope by category">
-          <option value="">All categories</option>
-          @for (cat of catService.categories(); track cat.id) {
-            @if (cat.is_active) {
-              <option [value]="cat.id">{{ cat.name }} ({{ cat.document_count }})</option>
-            }
-          }
-        </select>
-      </label>
-    </div>
-  </header>
+    </header>
+  }
 
-  <section class="messages-scroll">
+  <section class="messages-scroll" #scrollContainer>
     <div class="messages-inner">
       @if (messages().length === 0 && !loadingThread()) {
         <div class="empty-state">
           <img src="/assets/brand/quillion-app-icon.svg" alt="Quillion" class="empty-icon" />
           <h2>Ask your local knowledge base</h2>
           <p class="muted">
-            Every answer is grounded strictly in your indexed PDF, DOCX, Markdown, and TXT documents—with
-            citations and zero cloud traffic.
+            Answers grounded strictly in your uploaded documents, with collapsible citations and zero cloud traffic.
           </p>
           <div class="starter-row">
             <button
               type="button"
-              class="btn btn-secondary"
+              class="starter-chip"
               (click)="usePrompt('Summarize the key points from my uploaded documents.')"
             >
               Summarize uploaded docs
             </button>
             <button
               type="button"
-              class="btn btn-secondary"
+              class="starter-chip"
               (click)="usePrompt('What action items or decisions are mentioned?')"
             >
               List key action items
@@ -68,90 +51,185 @@
       }
 
       @for (msg of messages(); track msg.id; let isLast = $last) {
-        <article class="msg-block" [class.user]="msg.role === 'user'">
-          <div class="msg-avatar">
-            <span class="material-symbols-outlined">
-              {{ msg.role === 'user' ? 'person' : 'auto_awesome' }}
-            </span>
-          </div>
-          <div class="msg-body">
-            <div class="msg-meta">
-              <span class="msg-author">{{ msg.role === 'user' ? 'You' : 'Quillion' }}</span>
-              @if (msg.role === 'assistant' && !msg.streaming && msg.content) {
-                <div class="msg-actions">
-                  @if (isLast && !streaming()) {
-                    <button type="button" class="action-btn" (click)="regenerate()" title="Regenerate answer">
-                      <span class="material-symbols-outlined">refresh</span>
-                      <span>Regenerate</span>
-                    </button>
-                  }
-                  <button type="button" class="action-btn" (click)="copyText(msg.content)" title="Copy Markdown">
-                    <span class="material-symbols-outlined">content_copy</span>
-                    <span>Copy</span>
-                  </button>
-                </div>
+        @if (msg.role === 'user') {
+          <article class="msg-user-row">
+            <div class="user-bubble-wrap">
+              <div class="user-bubble">
+                <span class="msg-label">You</span>
+                <div class="user-text">{{ msg.content }}</div>
+              </div>
+              @if (msg.created_at) {
+                <time class="msg-time user-time" [attr.datetime]="msg.created_at">
+                  {{ formatMessageTime(msg.created_at) }}
+                </time>
               }
             </div>
+          </article>
+        } @else {
+          <article class="msg-assistant">
+            <span class="msg-label">Quillion</span>
 
-            @if (msg.role === 'assistant') {
+            @if (msg.streaming && !msg.content) {
+              <div class="thinking-row" role="status" aria-live="polite">
+                <span class="pulse-dot"></span>
+                <span class="thinking-text">Searching your documents...</span>
+              </div>
+            } @else {
               <div
-                class="msg-content md-body"
+                class="assistant-content md-body"
                 [class.streaming]="msg.streaming"
                 [innerHTML]="msg.content | safeMarkdown"
               ></div>
-            } @else {
-              <div class="msg-content user-plain">{{ msg.content }}</div>
             }
 
-            @if (msg.role === 'assistant' && msg.citations_json && msg.citations_json.length > 0) {
-              <div class="citations-grid">
-                @for (src of msg.citations_json; track src.chunk_id; let idx = $index) {
-                  <a
-                    [routerLink]="['/documents', src.document_id]"
-                    [queryParams]="citationParams(src)"
-                    class="citation-card"
-                  >
-                    <div class="cit-top">
-                      <span class="mono cit-idx">[{{ idx + 1 }}]</span>
-                      <span class="cit-title truncate">{{ src.title }}</span>
-                      @if (src.page) {
-                        <span class="badge badge-neutral mono">p. {{ src.page }}</span>
-                      } @else if (src.heading) {
-                        <span class="badge badge-neutral truncate">{{ src.heading }}</span>
-                      }
-                    </div>
-                    <p class="cit-snippet muted">{{ src.snippet }}</p>
-                  </a>
+            @if (msg.citations_json && msg.citations_json.length > 0 && !msg.streaming) {
+              <div class="sources-wrap">
+                <button
+                  type="button"
+                  class="sources-pill"
+                  [attr.aria-expanded]="!!expandedSources()[msg.id]"
+                  (click)="toggleSources(msg.id)"
+                >
+                  <span>Sources ({{ msg.citations_json.length }})</span>
+                  <span class="material-symbols-outlined chevron" [class.open]="expandedSources()[msg.id]">
+                    expand_more
+                  </span>
+                </button>
+
+                @if (expandedSources()[msg.id]) {
+                  <div class="sources-list">
+                    @for (src of msg.citations_json; track src.chunk_id; let idx = $index) {
+                      <div class="source-item">
+                        <div class="src-head">
+                          <span class="mono src-idx">[{{ idx + 1 }}]</span>
+                          <a
+                            [routerLink]="['/documents', src.document_id]"
+                            [queryParams]="citationParams(src)"
+                            class="src-title truncate"
+                          >
+                            {{ src.title }}
+                          </a>
+                          @if (src.page) {
+                            <span class="badge badge-neutral mono">p. {{ src.page }}</span>
+                          } @else if (src.heading) {
+                            <span class="badge badge-neutral truncate src-tag">{{ src.heading }}</span>
+                          }
+                        </div>
+
+                        @if (expandedPassages()[msg.id + ':' + src.chunk_id]) {
+                          <p class="src-snippet">{{ src.snippet }}</p>
+                        }
+
+                        <div class="src-foot">
+                          <button
+                            type="button"
+                            class="link-btn"
+                            (click)="togglePassage(msg.id + ':' + src.chunk_id)"
+                          >
+                            {{ expandedPassages()[msg.id + ':' + src.chunk_id] ? 'Hide passage' : 'Show passage' }}
+                          </button>
+                          <a
+                            [routerLink]="['/documents', src.document_id]"
+                            [queryParams]="citationParams(src)"
+                            class="link-btn"
+                          >
+                            Open document
+                          </a>
+                        </div>
+                      </div>
+                    }
+                  </div>
                 }
               </div>
             }
-          </div>
-        </article>
+
+            @if (!msg.streaming && msg.content) {
+              <div class="assistant-foot">
+                <div class="assistant-meta">
+                  @if (msg.created_at) {
+                    <time class="msg-time" [attr.datetime]="msg.created_at">
+                      {{ formatMessageTime(msg.created_at) }}
+                    </time>
+                  }
+                  @if (modelName()) {
+                    @if (msg.created_at) {
+                      <span class="meta-sep" aria-hidden="true">·</span>
+                    }
+                    <span class="model-caption">Model: {{ modelName() }}</span>
+                  }
+                </div>
+                <div class="msg-actions">
+                  @if (isLast && !streaming()) {
+                    <button type="button" class="icon-action" (click)="regenerate()" title="Regenerate">
+                      <span class="material-symbols-outlined">refresh</span>
+                    </button>
+                  }
+                  <button type="button" class="icon-action" (click)="copyText(msg.content)" title="Copy">
+                    <span class="material-symbols-outlined">content_copy</span>
+                  </button>
+                </div>
+              </div>
+            }
+          </article>
+        }
       }
     </div>
   </section>
 
-  <footer class="composer-bar">
-    <form class="composer-inner" (ngSubmit)="send()">
+  <footer class="composer-area">
+    <form class="composer-box" (ngSubmit)="send()">
       <textarea
-        class="textarea composer-input"
+        class="composer-input"
         rows="2"
         name="prompt"
         [(ngModel)]="promptText"
         (keydown)="onKeyDown($event)"
         [disabled]="streaming()"
-        placeholder="Ask a question grounded in your documents... (Enter to send, Shift+Enter for newline)"
+        placeholder="Ask anything from your documents..."
       ></textarea>
-      <div class="composer-actions">
+
+      <div class="composer-toolbar">
+        <div class="scope-tools">
+          <span class="scope-badge" title="Knowledge scope">
+            <span class="material-symbols-outlined">neurology</span>
+          </span>
+
+          <app-select
+            [options]="categoryOptions()"
+            [(value)]="selectedCategoryId"
+            variant="pill"
+            placement="up"
+            ariaLabel="Category scope"
+          />
+
+          <app-select
+            [options]="docOptions()"
+            [(value)]="selectedDocId"
+            variant="pill"
+            placement="up"
+            ariaLabel="Document scope"
+          />
+        </div>
+
         @if (streaming()) {
-          <button type="button" class="btn btn-warning" (click)="stopStreaming()">
-            <span class="material-symbols-outlined">stop_circle</span>
-            <span>Stop</span>
+          <button
+            type="button"
+            class="send-circle stop"
+            (click)="stopStreaming()"
+            title="Stop generating"
+            aria-label="Stop generating"
+          >
+            <span class="stop-square" aria-hidden="true"></span>
           </button>
         } @else {
-          <button type="submit" class="btn btn-primary" [disabled]="!promptText.trim()">
-            <span class="material-symbols-outlined">send</span>
-            <span>Send</span>
+          <button
+            type="submit"
+            class="send-circle"
+            [disabled]="!promptText.trim()"
+            title="Send message"
+            aria-label="Send message"
+          >
+            <span class="material-symbols-outlined">arrow_upward</span>
           </button>
         }
       </div>

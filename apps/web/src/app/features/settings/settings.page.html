@@ -1,8 +1,54 @@
-<div class="page-wrap">
-  <header class="page-head">
-    <h1>AI Settings</h1>
-    <p class="muted">Configure your workspace RAG generation parameters and instance administration.</p>
+<div class="settings-wrap">
+  <header class="settings-head">
+    <h1>Settings</h1>
   </header>
+
+  <nav class="tab-bar" role="tablist" aria-label="Settings sections">
+    <button
+      #tabBtn
+      data-tab="workspace"
+      type="button"
+      role="tab"
+      class="tab-btn"
+      [class.active]="activeTab() === 'workspace'"
+      [attr.aria-selected]="activeTab() === 'workspace'"
+      (click)="selectTab('workspace')"
+    >
+      Workspace
+    </button>
+    @if (userService.isAdmin()) {
+      <button
+        #tabBtn
+        data-tab="instance"
+        type="button"
+        role="tab"
+        class="tab-btn"
+        [class.active]="activeTab() === 'instance'"
+        [attr.aria-selected]="activeTab() === 'instance'"
+        (click)="selectTab('instance')"
+      >
+        Instance
+      </button>
+      <button
+        #tabBtn
+        data-tab="storage"
+        type="button"
+        role="tab"
+        class="tab-btn"
+        [class.active]="activeTab() === 'storage'"
+        [attr.aria-selected]="activeTab() === 'storage'"
+        (click)="selectTab('storage')"
+      >
+        User Storage
+      </button>
+    }
+    <span
+      class="tab-indicator"
+      [style.transform]="'translateX(' + indicatorX() + 'px)'"
+      [style.width.px]="indicatorW()"
+      aria-hidden="true"
+    ></span>
+  </nav>
 
   @if (errorMsg()) {
     <div class="alert-error">
@@ -17,124 +63,213 @@
     </div>
   }
 
-  @if (ws(); as w) {
-    <section class="card section-card">
-      <header class="card-head">
+  <div class="tab-stage">
+    @for (tab of [activeTab()]; track tab) {
+      <div
+        class="tab-panel"
+        [class.slide-from-right]="tabDirection() === 'right'"
+        [class.slide-from-left]="tabDirection() === 'left'"
+      >
+        @if (tab === 'workspace' && ws(); as w) {
+    <section class="sec-card">
+      <header class="sec-head split">
         <div>
-          <h2>Workspace Generation Settings</h2>
-          <p class="muted">Personal chat parameters scoped strictly to your workspace.</p>
+          <h2>Generation parameters</h2>
+          <p class="muted sec-sub">Personal chat settings scoped strictly to your workspace.</p>
         </div>
         @if (summary(); as s) {
           <span class="badge badge-neutral mono">embed: {{ s.embedding_model }} ({{ s.embedding_dim }}d)</span>
         }
       </header>
 
-      <div class="grid-2">
+      <div class="sec-body">
+        <div class="grid-2">
+          <label class="field-label">
+            Chat Model (Ollama)
+            <input class="input mono" type="text" [(ngModel)]="w.llm_model" />
+          </label>
+          <label class="field-label">
+            Context Window (num_ctx)
+            <input class="input mono" type="number" [(ngModel)]="w.max_context_tokens" min="512" max="131072" />
+          </label>
+          <label class="field-label">
+            Temperature ({{ w.temperature }})
+            <input type="range" min="0" max="2" step="0.05" [(ngModel)]="w.temperature" [style.--range-pct.%]="(w.temperature / 2) * 100" />
+          </label>
+          <label class="field-label">
+            Top-P ({{ w.top_p }})
+            <input type="range" min="0" max="1" step="0.05" [(ngModel)]="w.top_p" [style.--range-pct.%]="w.top_p * 100" />
+          </label>
+          <label class="field-label">
+            Top-K Retrieved Chunks
+            <input class="input mono" type="number" [(ngModel)]="w.top_k" min="1" max="30" />
+          </label>
+          <label class="field-label">
+            Similarity Threshold ({{ w.similarity_threshold }})
+            <input type="range" min="0" max="1" step="0.05" [(ngModel)]="w.similarity_threshold" [style.--range-pct.%]="w.similarity_threshold * 100" />
+          </label>
+          <label class="field-label">
+            Chunk Size (tokens · applies on next upload/re-index)
+            <input class="input mono" type="number" [(ngModel)]="w.chunk_size" min="150" max="1500" />
+          </label>
+          <label class="field-label">
+            Chunk Overlap (tokens)
+            <input class="input mono" type="number" [(ngModel)]="w.chunk_overlap" min="0" max="400" />
+          </label>
+        </div>
+
         <label class="field-label">
-          Chat Model (Ollama)
-          <input class="input mono" type="text" [(ngModel)]="w.llm_model" />
-        </label>
-        <label class="field-label">
-          Context Window (num_ctx)
-          <input class="input mono" type="number" [(ngModel)]="w.max_context_tokens" min="512" max="131072" />
-        </label>
-        <label class="field-label">
-          Temperature ({{ w.temperature }})
-          <input type="range" min="0" max="2" step="0.05" [(ngModel)]="w.temperature" />
-        </label>
-        <label class="field-label">
-          Top-P ({{ w.top_p }})
-          <input type="range" min="0" max="1" step="0.05" [(ngModel)]="w.top_p" />
-        </label>
-        <label class="field-label">
-          Top-K Retrieved Chunks
-          <input class="input mono" type="number" [(ngModel)]="w.top_k" min="1" max="30" />
-        </label>
-        <label class="field-label">
-          Similarity Threshold ({{ w.similarity_threshold }})
-          <input type="range" min="0" max="1" step="0.05" [(ngModel)]="w.similarity_threshold" />
+          System Prompt
+          <textarea class="textarea" rows="3" [(ngModel)]="w.system_prompt"></textarea>
         </label>
       </div>
 
-      <label class="field-label">
-        System Prompt
-        <textarea class="textarea" rows="3" [(ngModel)]="w.system_prompt"></textarea>
-      </label>
-
-      <div class="card-foot">
-        <button type="button" class="btn btn-primary" (click)="saveWorkspace()">Save Workspace Settings</button>
+      <div class="sec-foot end">
+        <button type="button" class="btn btn-primary" (click)="saveWorkspace()">Save settings</button>
       </div>
     </section>
   }
 
-  @if (userService.isAdmin() && adminCfg(); as cfg) {
-    <section class="card section-card">
-      <header class="card-head">
+  @if (tab === 'instance' && userService.isAdmin() && adminCfg(); as cfg) {
+    <section class="sec-card">
+      <header class="sec-head split">
         <div>
-          <h2>Admin Instance Settings</h2>
-          <p class="muted">Global AI runtime allowlist, encrypted API key, and account creation cap.</p>
+          <h2>Instance configuration</h2>
+          <p class="muted sec-sub">Global AI runtime allowlist, encrypted API key, and account cap.</p>
         </div>
-        <span class="badge badge-warning">Admin-Only</span>
+        <span class="badge badge-warning">Admin</span>
       </header>
 
-      <div class="field-label">
-        Allowlisted Ollama Endpoint URL
-        <div class="inline-row">
-          <input class="input mono" type="url" [(ngModel)]="cfg.endpoint_url" />
-          <button type="button" class="btn btn-secondary" (click)="testConnection()">Test Connection</button>
+      <div class="sec-body">
+        <div class="field-label">
+          Allowlisted Ollama Endpoint URL
+          <div class="inline-row">
+            <input class="input mono" type="url" [(ngModel)]="cfg.endpoint_url" />
+            <button type="button" class="btn btn-secondary" (click)="testConnection()">Test Connection</button>
+          </div>
+          @if (connStatus()) {
+            <span class="mono status-note">{{ connStatus() }}</span>
+          }
         </div>
-        @if (connStatus()) {
-          <span class="mono status-note">{{ connStatus() }}</span>
+
+        <div class="grid-2">
+          <label class="field-label">
+            Default LLM Model
+            <input class="input mono" type="text" [(ngModel)]="cfg.default_llm_model" />
+          </label>
+          <label class="field-label">
+            Default Context Window (num_ctx)
+            <input class="input mono" type="number" [(ngModel)]="cfg.default_num_ctx" min="512" max="131072" />
+          </label>
+          <label class="field-label">
+            Instance Embedding Model ({{ cfg.embedding_dim }}d fixed)
+            <input class="input mono" type="text" [(ngModel)]="cfg.embedding_model" />
+          </label>
+          <label class="field-label">
+            Max User Accounts ({{ currentUsersCount() }} / {{ cfg.max_users }})
+            <input class="input mono" type="number" [(ngModel)]="cfg.max_users" min="1" max="10000" />
+          </label>
+        </div>
+
+        <div class="field-label">
+          AI Provider API Key (Optional · AES-256-GCM encrypted at rest)
+          <div class="inline-row">
+            <input
+              class="input mono"
+              type="password"
+              [(ngModel)]="newApiKey"
+              [placeholder]="cfg.has_api_key ? 'Key saved — enter a new key to replace' : 'Leave blank for local Ollama'"
+            />
+            @if (cfg.has_api_key) {
+              <button type="button" class="btn btn-danger" (click)="clearApiKey()">Clear Key</button>
+            }
+          </div>
+          <span class="muted key-hint">
+            Sent as <code>Authorization: Bearer &lt;key&gt;</code> to an allowlisted Ollama-compatible endpoint.
+          </span>
+        </div>
+
+        <div class="policy-divider"></div>
+
+        <div class="policy-row">
+          <div class="policy-info">
+            <div class="policy-title-row">
+              <span class="policy-title">Session Auto-Logout</span>
+              <span class="badge" [class.badge-primary]="cfg.auto_logout_enabled" [class.badge-neutral]="!cfg.auto_logout_enabled">
+                {{ cfg.auto_logout_enabled ? 'Enabled' : 'Disabled' }}
+              </span>
+            </div>
+            <p class="muted policy-sub">
+              Automatically sign out idle users across all workspaces. When enabled, each user can customize their timeout in Profile &rarr; Security &amp; Sessions.
+            </p>
+          </div>
+          <label class="q-switch" [attr.aria-label]="cfg.auto_logout_enabled ? 'Disable auto-logout for all users' : 'Enable auto-logout for all users'">
+            <input type="checkbox" role="switch" [(ngModel)]="cfg.auto_logout_enabled" />
+            <span class="q-switch-track"></span>
+          </label>
+        </div>
+
+        <div class="field-label" [class.policy-disabled]="!cfg.auto_logout_enabled">
+          Default Inactivity Timeout ({{ cfg.default_auto_logout_minutes }} min)
+          <div class="policy-slider-row">
+            <input
+              type="range"
+              [min]="cfg.auto_logout_limits?.min_minutes ?? 5"
+              [max]="cfg.auto_logout_limits?.max_minutes ?? 240"
+              step="5"
+              [disabled]="!cfg.auto_logout_enabled"
+              [(ngModel)]="cfg.default_auto_logout_minutes"
+              [style.--range-pct.%]="adminAutoLogoutPct()"
+            />
+            <div class="policy-num-wrap">
+              <input
+                class="input mono policy-num"
+                type="number"
+                [min]="cfg.auto_logout_limits?.min_minutes ?? 5"
+                [max]="cfg.auto_logout_limits?.max_minutes ?? 240"
+                [disabled]="!cfg.auto_logout_enabled"
+                [(ngModel)]="cfg.default_auto_logout_minutes"
+              />
+              <span class="muted policy-unit">min</span>
+            </div>
+          </div>
+          <span class="muted key-hint">
+            Min {{ cfg.auto_logout_limits?.min_minutes ?? 5 }} min &middot; Max {{ cfg.auto_logout_limits?.max_minutes ?? 240 }} min &middot; Default {{ cfg.auto_logout_limits?.default_minutes ?? 30 }} min.
+          </span>
+        </div>
+
+        @if (mismatchedChunksCount() > 0) {
+          <div class="alert-warning">
+            <span class="material-symbols-outlined">warning</span>
+            <span>
+              {{ mismatchedChunksCount() }} active chunk(s) were embedded with a different model. Re-index active
+              documents to keep retrieval consistent.
+            </span>
+          </div>
         }
       </div>
 
-      <div class="grid-2">
-        <label class="field-label">
-          Default LLM Model
-          <input class="input mono" type="text" [(ngModel)]="cfg.default_llm_model" />
-        </label>
-        <label class="field-label">
-          Default Context Window (num_ctx)
-          <input class="input mono" type="number" [(ngModel)]="cfg.default_num_ctx" min="512" max="131072" />
-        </label>
-        <label class="field-label">
-          Instance Embedding Model ({{ cfg.embedding_dim }}d fixed)
-          <input class="input mono" type="text" [(ngModel)]="cfg.embedding_model" />
-        </label>
-        <label class="field-label">
-          Max User Accounts (current: {{ currentUsersCount() }} / {{ cfg.max_users }})
-          <input class="input mono" type="number" [(ngModel)]="cfg.max_users" min="1" max="10000" />
-        </label>
-      </div>
-
-      <div class="field-label">
-        AI Provider API Key (Optional · AES-256-GCM encrypted at rest)
-        <div class="inline-row">
-          <input
-            class="input mono"
-            type="password"
-            [(ngModel)]="newApiKey"
-            [placeholder]="cfg.has_api_key ? 'Key saved — enter a new key to replace' : 'Leave blank for local Ollama'"
-          />
-          @if (cfg.has_api_key) {
-            <button type="button" class="btn btn-danger" (click)="clearApiKey()">Clear Key</button>
-          }
-        </div>
-        <span class="muted key-hint">
-          Sent as <code>Authorization: Bearer &lt;key&gt;</code> to an allowlisted Ollama-compatible endpoint.
-        </span>
-      </div>
-
-      <div class="card-foot">
-        <button type="button" class="btn btn-primary" (click)="saveAdmin()">Save Admin Settings</button>
+      <div class="sec-foot">
+        <button
+          type="button"
+          class="btn btn-warning"
+          [disabled]="reindexing() || activeDocsCount() === 0"
+          (click)="reindexAll()"
+        >
+          <span class="material-symbols-outlined">sync</span>
+          <span>{{ reindexing() ? 'Queuing...' : 'Re-index active (' + activeDocsCount() + ')' }}</span>
+        </button>
+        <button type="button" class="btn btn-primary" (click)="saveAdmin()">Save instance settings</button>
       </div>
     </section>
+  }
 
-    <section class="card section-card">
-      <header class="card-head">
+  @if (tab === 'storage' && userService.isAdmin()) {
+    <section class="sec-card">
+      <header class="sec-head split">
         <div>
-          <h2>User Storage Usage</h2>
-          <p class="muted">Per-user disk consumption across all registered workspace accounts.</p>
+          <h2>User storage usage</h2>
+          <p class="muted sec-sub">Per-user disk consumption across all registered workspace accounts.</p>
         </div>
         <span class="badge badge-neutral mono">
           Total: {{ fmtBytes(totalStorageUsed()) }} / {{ fmtBytes(totalStorageQuota()) }}
@@ -179,4 +314,7 @@
       </div>
     </section>
   }
+      </div>
+    }
+  </div>
 </div>

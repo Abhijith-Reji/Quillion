@@ -22,9 +22,33 @@ export class SettingsApiService {
     return firstValueFrom(this.http.put<{ workspace: WorkspaceAiSettings }>('/api/settings', payload));
   }
 
-  getAdminConfig(): Promise<{ config: AdminAiConfig; stats: { current_users: number } }> {
+  getAdminConfig(): Promise<{
+    config: AdminAiConfig;
+    stats: {
+      current_users: number;
+      total_documents: number;
+      active_documents: number;
+      active_chunks: number;
+      mismatched_chunks: number;
+    };
+  }> {
     return firstValueFrom(
-      this.http.get<{ config: AdminAiConfig; stats: { current_users: number } }>('/api/admin/config'),
+      this.http.get<{
+        config: AdminAiConfig;
+        stats: {
+          current_users: number;
+          total_documents: number;
+          active_documents: number;
+          active_chunks: number;
+          mismatched_chunks: number;
+        };
+      }>('/api/admin/config'),
+    );
+  }
+
+  reindexActiveDocuments(): Promise<{ queued_count: number; active_documents: number }> {
+    return firstValueFrom(
+      this.http.post<{ queued_count: number; active_documents: number }>('/api/admin/reindex', {}),
     );
   }
 
