@@ -1,7 +1,20 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
-import 'dotenv/config';
+
+// Minimal zero-dependency .env loader so eval/ works without root node_modules
+const envFile = path.resolve(process.cwd(), '.env');
+if (fs.existsSync(envFile)) {
+  for (const rawLine of fs.readFileSync(envFile, 'utf8').split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line || line.startsWith('#')) continue;
+    const eq = line.indexOf('=');
+    if (eq <= 0) continue;
+    const key = line.slice(0, eq).trim();
+    const val = line.slice(eq + 1).trim().replace(/^["']|["']$/g, '');
+    if (key && !(key in process.env)) process.env[key] = val;
+  }
+}
 
 // Allow self-signed local Caddy certs during localhost eval runs
 if (process.env['EVAL_ALLOW_SELF_SIGNED'] !== 'false') {

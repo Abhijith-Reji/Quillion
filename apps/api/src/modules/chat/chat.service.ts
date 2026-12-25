@@ -111,7 +111,7 @@ export async function prepareChatTurn(auth: AuthContext, input: AskChatInput) {
         top_p: 0.9,
         max_context_tokens: instanceCfg.default_num_ctx,
         top_k: 6,
-        similarity_threshold: 0.3,
+        similarity_threshold: 0.55,
         system_prompt: DEFAULT_SYSTEM_PROMPT,
       },
     };
