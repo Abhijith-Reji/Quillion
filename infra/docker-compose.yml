@@ -49,8 +49,8 @@ services:
       NODE_ENV: production
       PORT: 3000
       HOST: 0.0.0.0
-      APP_ORIGIN: ${APP_ORIGIN:-https://quillion.lan}
-      CORS_ORIGINS: ${CORS_ORIGINS:-https://quillion.lan,https://localhost}
+      APP_ORIGIN: ${APP_ORIGIN:-https://quillion.lan:8443}
+      CORS_ORIGINS: ${CORS_ORIGINS:-https://quillion.lan:8443,https://localhost:8443,https://quillion.lan,https://localhost}
       COOKIE_SECURE: ${COOKIE_SECURE:-true}
       COOKIE_NAME: ${COOKIE_NAME:-quillion_rt}
       DATABASE_URL: postgres://${APP_DB_USER:-quillion_app}:${APP_DB_PASSWORD:-change_me_app_password}@postgres:5432/${POSTGRES_DB:-quillion}

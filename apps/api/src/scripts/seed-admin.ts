@@ -23,6 +23,20 @@ async function main(): Promise<void> {
       [email],
     );
 
+    const existingAdmin = await client.query<{ id: string; email: string }>(
+      `SELECT id, email FROM users WHERE role = 'admin' LIMIT 1`,
+    );
+
+    if (
+      existingAdmin.rowCount &&
+      existingAdmin.rowCount > 0 &&
+      existingAdmin.rows[0]!.email.toLowerCase() !== email
+    ) {
+      throw new Error(
+        `An admin account already exists (${existingAdmin.rows[0]!.email}). Quillion allows only one admin account.`,
+      );
+    }
+
     if (existing.rowCount && existing.rowCount > 0) {
       const user = existing.rows[0]!;
       await client.query(
