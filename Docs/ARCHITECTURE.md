@@ -32,7 +32,7 @@ PostgreSQL 16         Local Volume            Ollama Container
 ---
 
 ## 2. Database Schema & Row-Level Security (14 Tables)
-Defined in `db/migrations/001_initial_schema.sql`:
+Defined in `db/migrations/001_initial_schema.sql` and `002_auto_logout.sql`:
 
 | Domain | Tables |
 |---|---|
@@ -52,7 +52,8 @@ Defined in `db/migrations/001_initial_schema.sql`:
 - **Access Token (JWT):** 15-minute TTL, signed with **EdDSA (Ed25519)** from a read-only mounted secret key, held strictly in memory in an Angular Signal (never `localStorage` or `sessionStorage`).
 - **Refresh Token (Opaque):** 256-bit random token (7-day TTL), stored only as SHA-256 hash in PostgreSQL, delivered via `HttpOnly; Secure; SameSite=Lax; Path=/api/auth` cookie (`quillion_rt`).
 - **Reuse Detection:** `POST /api/auth/refresh` locks the token row (`FOR UPDATE`). Replaying an already-consumed token immediately revokes the entire `session_id` family.
-- **Multi-Tab Sync:** Single in-tab `refreshPromise`, cross-tab `navigator.locks.request('quillion-auth-refresh', ...)`, and `BroadcastChannel('quillion-auth-channel')` for instant logout propagation.
+- **Multi-Tab Sync:** Single in-tab `refreshPromise`, cross-tab `navigator.locks.request('quillion-auth-refresh', ...)`, `BroadcastChannel('quillion-auth-channel')` for instant logout propagation, and `IdleLogoutService` (cross-tab `localStorage` activity timestamp honoring admin `auto_logout_enabled` & per-user `auto_logout_minutes`).
+- **Background Chat Runs:** `ChatRunService` (singleton) holds concurrent per-conversation SSE streams outside route components so switching chats or pages never aborts in-flight generations, surfacing sidebar spinner / ready dot / error dot indicators.
 - **Atomic Registration Cap:** `POST /api/auth/register` locks `instance_ai_config` (`FOR UPDATE`) to enforce `max_users` safely against concurrent signups and always assigns `role = 'user'`.
 
 ---

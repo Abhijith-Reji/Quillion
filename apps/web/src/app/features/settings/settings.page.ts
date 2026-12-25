@@ -41,6 +41,16 @@ export class SettingsPage implements OnInit, AfterViewInit, OnDestroy {
   readonly errorMsg = signal<string | null>(null);
   readonly successMsg = signal<string | null>(null);
 
+  // Admin user management dialogs
+  readonly quotaTarget = signal<AdminUserStorageRow | null>(null);
+  quotaGb = 5;
+  readonly quotaPresetsGb = [1, 5, 10, 25];
+  readonly resetTarget = signal<AdminUserStorageRow | null>(null);
+  resetPasswordValue = '';
+  readonly showResetPw = signal(false);
+  readonly dialogError = signal<string | null>(null);
+  readonly userSaving = signal(false);
+
   newApiKey = '';
 
   async ngOnInit(): Promise<void> {
@@ -227,6 +237,105 @@ export class SettingsPage implements OnInit, AfterViewInit, OnDestroy {
       this.errorMsg.set(apiErrorMessage(err, 'Failed to queue re-indexing.'));
     } finally {
       this.reindexing.set(false);
+    }
+  }
+
+  isSelf(u: AdminUserStorageRow): boolean {
+    return this.userService.profile()?.id === u.id;
+  }
+
+  openQuotaDialog(u: AdminUserStorageRow): void {
+    this.quotaTarget.set(u);
+    this.quotaGb = Math.max(0.5, Number((u.storage_quota_bytes / (1024 * 1024 * 1024)).toFixed(2)));
+    this.dialogError.set(null);
+  }
+
+  closeQuotaDialog(): void {
+    if (this.userSaving()) return;
+    this.quotaTarget.set(null);
+    this.dialogError.set(null);
+  }
+
+  async saveQuota(): Promise<void> {
+    const target = this.quotaTarget();
+    if (!target) return;
+    const gb = Number(this.quotaGb);
+    if (!Number.isFinite(gb) || gb < 0 || gb > 1024) {
+      this.dialogError.set('Quota must be between 0 GB and 1024 GB.');
+      return;
+    }
+    this.userSaving.set(true);
+    this.dialogError.set(null);
+    try {
+      await this.api.updateAdminUser(target.id, {
+        storage_quota_bytes: Math.round(gb * 1024 * 1024 * 1024),
+      });
+      this.quotaTarget.set(null);
+      this.successMsg.set(`Updated storage quota for ${target.display_name} to ${gb} GB.`);
+      await Promise.all([this.loadStorage(), this.userService.load()]);
+    } catch (err) {
+      this.dialogError.set(apiErrorMessage(err, 'Failed to update storage quota.'));
+    } finally {
+      this.userSaving.set(false);
+    }
+  }
+
+  openResetDialog(u: AdminUserStorageRow): void {
+    this.resetTarget.set(u);
+    this.resetPasswordValue = '';
+    this.showResetPw.set(false);
+    this.dialogError.set(null);
+  }
+
+  closeResetDialog(): void {
+    if (this.userSaving()) return;
+    this.resetTarget.set(null);
+    this.resetPasswordValue = '';
+    this.dialogError.set(null);
+  }
+
+  async submitResetPassword(): Promise<void> {
+    const target = this.resetTarget();
+    if (!target) return;
+    if (this.resetPasswordValue.length < 8 || this.resetPasswordValue.length > 72) {
+      this.dialogError.set('Password must be 8–72 characters.');
+      return;
+    }
+    this.userSaving.set(true);
+    this.dialogError.set(null);
+    try {
+      await this.api.resetAdminUserPassword(target.id, this.resetPasswordValue);
+      this.resetTarget.set(null);
+      this.resetPasswordValue = '';
+      this.successMsg.set(`Password reset for ${target.display_name}. All their sessions were revoked.`);
+    } catch (err) {
+      this.dialogError.set(apiErrorMessage(err, 'Failed to reset password.'));
+    } finally {
+      this.userSaving.set(false);
+    }
+  }
+
+  async toggleUserStatus(u: AdminUserStorageRow): Promise<void> {
+    if (this.isSelf(u)) return;
+    const nextStatus: 'active' | 'suspended' = u.status === 'active' ? 'suspended' : 'active';
+    const ok = await this.confirmDialog.confirm({
+      title: nextStatus === 'suspended' ? `Suspend ${u.display_name}?` : `Reactivate ${u.display_name}?`,
+      message:
+        nextStatus === 'suspended'
+          ? 'All active sessions will be revoked immediately and the user will not be able to sign in until reactivated.'
+          : 'This account will be allowed to sign in and access their workspace again.',
+      confirmLabel: nextStatus === 'suspended' ? 'Suspend' : 'Reactivate',
+      tone: nextStatus === 'suspended' ? 'danger' : 'default',
+    });
+    if (!ok) return;
+    this.errorMsg.set(null);
+    this.successMsg.set(null);
+    try {
+      await this.api.updateAdminUser(u.id, { status: nextStatus });
+      this.successMsg.set(`${u.display_name} is now ${nextStatus}.`);
+      await this.loadStorage();
+    } catch (err) {
+      this.errorMsg.set(apiErrorMessage(err, 'Failed to update account status.'));
     }
   }
 }

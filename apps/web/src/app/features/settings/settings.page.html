@@ -282,9 +282,11 @@
             <tr>
               <th>User</th>
               <th>Role</th>
+              <th>Status</th>
               <th>Docs</th>
               <th>Used / Quota</th>
               <th>Utilization</th>
+              <th class="right">Actions</th>
             </tr>
           </thead>
           <tbody>
@@ -299,6 +301,11 @@
                     {{ u.role }}
                   </span>
                 </td>
+                <td>
+                  <span class="badge" [class.badge-primary]="u.status === 'active'" [class.badge-error]="u.status !== 'active'">
+                    {{ u.status }}
+                  </span>
+                </td>
                 <td class="mono">{{ u.document_count }}</td>
                 <td class="mono">{{ fmtBytes(u.storage_used_bytes) }} / {{ fmtBytes(u.storage_quota_bytes) }}</td>
                 <td class="meter-cell">
@@ -307,12 +314,155 @@
                   </div>
                   <span class="mono muted meter-pct">{{ u.usage_percent }}%</span>
                 </td>
+                <td class="right actions-cell">
+                  <button
+                    type="button"
+                    class="btn btn-secondary btn-icon"
+                    title="Edit storage quota"
+                    aria-label="Edit storage quota"
+                    (click)="openQuotaDialog(u)"
+                  >
+                    <span class="material-symbols-outlined">storage</span>
+                  </button>
+                  <button
+                    type="button"
+                    class="btn btn-secondary btn-icon"
+                    title="Reset password"
+                    aria-label="Reset password"
+                    (click)="openResetDialog(u)"
+                  >
+                    <span class="material-symbols-outlined">lock_reset</span>
+                  </button>
+                  <button
+                    type="button"
+                    class="btn btn-icon"
+                    [class.btn-danger]="u.status === 'active'"
+                    [class.btn-primary]="u.status !== 'active'"
+                    [disabled]="isSelf(u)"
+                    [title]="isSelf(u) ? 'Cannot suspend your own account' : (u.status === 'active' ? 'Suspend user' : 'Reactivate user')"
+                    [attr.aria-label]="u.status === 'active' ? 'Suspend user' : 'Reactivate user'"
+                    (click)="toggleUserStatus(u)"
+                  >
+                    <span class="material-symbols-outlined">
+                      {{ u.status === 'active' ? 'person_off' : 'person_check' }}
+                    </span>
+                  </button>
+                </td>
               </tr>
             }
           </tbody>
         </table>
       </div>
     </section>
+
+    @if (quotaTarget(); as qUser) {
+      <div class="modal-backdrop" (click)="closeQuotaDialog()" role="presentation">
+        <form
+          class="modal-card"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="quota-dialog-title"
+          (click)="$event.stopPropagation()"
+          (ngSubmit)="saveQuota()"
+        >
+          <div class="modal-head">
+            <div>
+              <h2 id="quota-dialog-title">Edit storage quota</h2>
+              <p class="muted sec-sub">{{ qUser.display_name }} ({{ qUser.email }})</p>
+            </div>
+            <button type="button" class="btn btn-ghost btn-icon" (click)="closeQuotaDialog()" aria-label="Close">
+              <span class="material-symbols-outlined">close</span>
+            </button>
+          </div>
+          @if (dialogError()) {
+            <div class="alert-error">
+              <span class="material-symbols-outlined">error</span>
+              <span>{{ dialogError() }}</span>
+            </div>
+          }
+          <div class="preset-row">
+            @for (preset of quotaPresetsGb; track preset) {
+              <button
+                type="button"
+                class="preset-chip mono"
+                [class.active]="quotaGb === preset"
+                (click)="quotaGb = preset"
+              >
+                {{ preset }} GB
+              </button>
+            }
+          </div>
+          <label class="field-label">
+            Quota (GB)
+            <input class="input mono" type="number" name="quotaGb" min="0" max="1024" step="0.5" [(ngModel)]="quotaGb" />
+          </label>
+          <div class="modal-foot">
+            <button type="button" class="btn btn-secondary" [disabled]="userSaving()" (click)="closeQuotaDialog()">Cancel</button>
+            <button type="submit" class="btn btn-primary" [disabled]="userSaving()">
+              {{ userSaving() ? 'Saving...' : 'Save quota' }}
+            </button>
+          </div>
+        </form>
+      </div>
+    }
+
+    @if (resetTarget(); as rUser) {
+      <div class="modal-backdrop" (click)="closeResetDialog()" role="presentation">
+        <form
+          class="modal-card"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="reset-pw-title"
+          (click)="$event.stopPropagation()"
+          (ngSubmit)="submitResetPassword()"
+        >
+          <div class="modal-head">
+            <div>
+              <h2 id="reset-pw-title">Reset password</h2>
+              <p class="muted sec-sub">{{ rUser.display_name }} · Revokes all active sessions.</p>
+            </div>
+            <button type="button" class="btn btn-ghost btn-icon" (click)="closeResetDialog()" aria-label="Close">
+              <span class="material-symbols-outlined">close</span>
+            </button>
+          </div>
+          @if (dialogError()) {
+            <div class="alert-error">
+              <span class="material-symbols-outlined">error</span>
+              <span>{{ dialogError() }}</span>
+            </div>
+          }
+          <label class="field-label">
+            Temporary password (8–72 characters)
+            <div class="pw-wrap">
+              <input
+                class="input pw-input"
+                [type]="showResetPw() ? 'text' : 'password'"
+                name="resetPw"
+                [(ngModel)]="resetPasswordValue"
+                placeholder="Enter temporary password"
+                autocomplete="new-password"
+              />
+              <button
+                type="button"
+                class="pw-eye"
+                [attr.aria-label]="showResetPw() ? 'Hide password' : 'Show password'"
+                (click)="showResetPw.set(!showResetPw())"
+              >
+                <span class="material-symbols-outlined">
+                  {{ showResetPw() ? 'visibility_off' : 'visibility' }}
+                </span>
+              </button>
+            </div>
+          </label>
+          <div class="modal-foot">
+            <button type="button" class="btn btn-secondary" [disabled]="userSaving()" (click)="closeResetDialog()">Cancel</button>
+            <button type="submit" class="btn btn-warning" [disabled]="userSaving() || resetPasswordValue.length < 8">
+              {{ userSaving() ? 'Resetting...' : 'Reset password' }}
+            </button>
+          </div>
+        </form>
+      </div>
+    }
   }
       </div>
     }

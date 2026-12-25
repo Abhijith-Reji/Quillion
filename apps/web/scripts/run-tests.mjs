@@ -7,45 +7,65 @@ import esbuild from 'esbuild';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const webRoot = path.resolve(here, '..');
-const entry = path.join(webRoot, 'src/app/core/safe-markdown.pipe.spec.ts');
+const srcRoot = path.join(webRoot, 'src');
+
+function findSpecs(dir) {
+  const results = [];
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) results.push(...findSpecs(full));
+    else if (entry.name.endsWith('.spec.ts')) results.push(full);
+  }
+  return results.sort();
+}
+
+const specs = findSpecs(srcRoot);
+if (specs.length === 0) {
+  console.log('No spec files found.');
+  process.exit(0);
+}
+
 const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'quillion-web-test-'));
-const outfile = path.join(tmpDir, 'safe-markdown.pipe.spec.mjs');
 
 try {
-  await esbuild.build({
-    entryPoints: [entry],
-    outfile,
-    bundle: true,
-    platform: 'node',
-    format: 'esm',
-    packages: 'external',
-    target: 'node22',
-    // Keep Angular decorators out of runtime evaluation when testing pure pipe logic
-    tsconfigRaw: JSON.stringify({
-      compilerOptions: {
-        experimentalDecorators: true,
-        target: 'ES2022',
-        module: 'ESNext',
-      },
-    }),
-    plugins: [
-      {
-        name: 'stub-angular-core',
-        setup(build) {
-          build.onResolve({ filter: /^@angular\/core$/ }, () => ({
-            path: '@angular/core',
-            namespace: 'angular-stub',
-          }));
-          build.onLoad({ filter: /.*/, namespace: 'angular-stub' }, () => ({
-            contents: 'export function Pipe() { return (target) => target; }',
-            loader: 'js',
-          }));
+  const outfiles = [];
+  for (let i = 0; i < specs.length; i++) {
+    const outfile = path.join(tmpDir, `spec-${i}-${path.basename(specs[i], '.ts')}.mjs`);
+    await esbuild.build({
+      entryPoints: [specs[i]],
+      outfile,
+      bundle: true,
+      platform: 'node',
+      format: 'esm',
+      packages: 'external',
+      target: 'node22',
+      tsconfigRaw: JSON.stringify({
+        compilerOptions: {
+          experimentalDecorators: true,
+          target: 'ES2022',
+          module: 'ESNext',
         },
-      },
-    ],
-  });
+      }),
+      plugins: [
+        {
+          name: 'stub-angular-core',
+          setup(build) {
+            build.onResolve({ filter: /^@angular\/core$/ }, () => ({
+              path: '@angular/core',
+              namespace: 'angular-stub',
+            }));
+            build.onLoad({ filter: /.*/, namespace: 'angular-stub' }, () => ({
+              contents: 'export function Pipe() { return (target) => target; }',
+              loader: 'js',
+            }));
+          },
+        },
+      ],
+    });
+    outfiles.push(outfile);
+  }
 
-  execFileSync(process.execPath, ['--test', outfile], { stdio: 'inherit' });
+  execFileSync(process.execPath, ['--test', ...outfiles], { stdio: 'inherit' });
 } finally {
   fs.rmSync(tmpDir, { recursive: true, force: true });
 }

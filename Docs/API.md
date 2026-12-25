@@ -26,8 +26,8 @@ Unhandled internal errors (`500`) always return `{ "error": "internal server err
 | `POST` | `/api/auth/login` | Public | Verifies Argon2id credentials, sets `quillion_rt` cookie, returns JWT |
 | `POST` | `/api/auth/refresh` | Cookie | Rotates `quillion_rt` (`FOR UPDATE`), detects replay/reuse |
 | `POST` | `/api/auth/logout` | Cookie | Revokes session and clears `quillion_rt` |
-| `GET` | `/api/me` | JWT | Profile, quota meter, document count, active sessions |
-| `PATCH` | `/api/me` | Active Session | Update display name |
+| `GET` | `/api/me` | JWT | Profile, quota meter, document count, active sessions, `auto_logout` policy |
+| `PATCH` | `/api/me` | Active Session | Update `display_name` and/or `auto_logout_minutes` (`5–240` or `null` for default) |
 | `POST` | `/api/me/password` | Active Session | Change password (revokes other sessions) |
 | `DELETE` | `/api/me/sessions/:sessionId` | Active Session | Revoke a specific session |
 
@@ -79,8 +79,10 @@ Unhandled internal errors (`500`) always return `{ "error": "internal server err
 |---|---|---|---|
 | `GET` | `/api/settings` | JWT | User generation settings + read-only instance summary |
 | `PUT` | `/api/settings` | JWT | Update user generation settings (`llm_model`, `temperature`, `top_p`, `max_context_tokens`, `top_k`, `similarity_threshold`, `system_prompt`) |
-| `GET` | `/api/admin/config` | Admin | Instance AI config (`has_api_key`, never raw key) + user/doc/embedding-drift stats |
-| `PUT` | `/api/admin/config` | Admin | Update allowlisted `endpoint_url`, models, `default_num_ctx`, `max_users`, write-only `api_key` |
+| `GET` | `/api/admin/config` | Admin | Instance AI config (`has_api_key`, never raw key, `auto_logout_enabled`, `default_auto_logout_minutes`, `auto_logout_limits`) + user/doc/embedding-drift stats |
+| `PUT` | `/api/admin/config` | Admin | Update allowlisted `endpoint_url`, models, `default_num_ctx`, `max_users`, `auto_logout_enabled`, `default_auto_logout_minutes`, write-only `api_key` |
 | `POST` | `/api/admin/test-connection` | Admin | Latency check & installed model list against allowlisted Ollama URL |
 | `POST` | `/api/admin/reindex` | Admin | Re-queue all active documents into `ingestion_jobs` (deduplicates pending jobs) |
 | `GET` | `/api/admin/users/storage` | Admin | Per-user storage breakdown + instance totals |
+| `PATCH` | `/api/admin/users/:id` | Admin | Update user `status` (`active` / `suspended`, revokes sessions on suspend) and/or `storage_quota_bytes` |
+| `POST` | `/api/admin/users/:id/reset-password` | Admin | Reset another user's password (revokes all active sessions for that user) |

@@ -9,7 +9,12 @@
 
 Self-hosted, privacy-first RAG (Retrieval-Augmented Generation) knowledge assistant deployed on a private LAN over mandatory local HTTPS (`https://quillion.lan`).
 
-**Stack:** Angular 22 (Signals) · Node.js (Fastify, TypeScript) · PostgreSQL 16 (`pgvector` 0.8+) · Ollama · Caddy 2 · Docker Compose
+**Stack:** Angular 22 (Signals) · Node.js (Fastify, TypeScript) · PostgreSQL 16 (`pgvector` 0.8+) · Ollama · Tesseract OCR · Caddy 2 · Docker Compose
+
+**Highlights:**
+- **Multi-format ingestion:** PDF (text-layer + optional local Tesseract OCR for scanned PDFs), DOCX, PPTX, XLSX, CSV, HTML, TXT, and Markdown
+- **Hybrid RAG & background chat:** Iterative HNSW + GIN FTS + RRF in RLS transactions, concurrent background streaming with sidebar status indicators, citations, and non-blocking document versioning
+- **Security & Admin:** EdDSA rotating sessions, configurable auto-logout (admin toggle + per-user `5–240 min`), encrypted provider API key, user quota/suspend/password-reset controls, and zero cloud traffic
 
 ---
 

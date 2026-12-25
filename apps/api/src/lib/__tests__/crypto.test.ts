@@ -36,6 +36,11 @@ describe('crypto & file validation helpers', () => {
   it('detects allowed file extensions and rejects disallowed ones', () => {
     assert.equal(detectFileExtension('Report.PDF'), 'pdf');
     assert.equal(detectFileExtension('spec.docx'), 'docx');
+    assert.equal(detectFileExtension('deck.pptx'), 'pptx');
+    assert.equal(detectFileExtension('sheet.xlsx'), 'xlsx');
+    assert.equal(detectFileExtension('table.csv'), 'csv');
+    assert.equal(detectFileExtension('page.html'), 'html');
+    assert.equal(detectFileExtension('page.htm'), 'html');
     assert.equal(detectFileExtension('notes.md'), 'md');
     assert.equal(detectFileExtension('guide.markdown'), 'md');
     assert.equal(detectFileExtension('readme.txt'), 'txt');
@@ -47,8 +52,12 @@ describe('crypto & file validation helpers', () => {
     assert.equal(validateMagicBytes('pdf', Buffer.from('%PDF-1.7\n')), true);
     assert.equal(validateMagicBytes('pdf', Buffer.from('not a pdf')), false);
     assert.equal(validateMagicBytes('docx', Buffer.from([0x50, 0x4b, 0x03, 0x04, 0x14])), true);
+    assert.equal(validateMagicBytes('pptx', Buffer.from([0x50, 0x4b, 0x03, 0x04, 0x14])), true);
+    assert.equal(validateMagicBytes('xlsx', Buffer.from([0x50, 0x4b, 0x03, 0x04, 0x14])), true);
     assert.equal(validateMagicBytes('docx', Buffer.from('fake docx')), false);
     assert.equal(validateMagicBytes('txt', Buffer.from('clean plain text')), true);
+    assert.equal(validateMagicBytes('csv', Buffer.from('a,b\n1,2')), true);
+    assert.equal(validateMagicBytes('html', Buffer.from('<h1>Hi</h1>')), true);
     assert.equal(validateMagicBytes('md', Buffer.from([0x68, 0x69, 0x00, 0x62])), false);
   });
 });

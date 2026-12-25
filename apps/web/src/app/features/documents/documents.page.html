@@ -39,7 +39,7 @@
             </span>
             <div>
               <h2 id="upload-doc-title">Upload document</h2>
-              <p class="muted modal-sub">PDF (text-layer), DOCX, TXT, or MD · Max 50 MB.</p>
+              <p class="muted modal-sub">PDF (incl. OCR), DOCX, PPTX, XLSX, CSV, HTML, TXT, MD · Max 50 MB.</p>
             </div>
           </div>
           <button
@@ -64,7 +64,7 @@
           #filePicker
           type="file"
           class="hidden-file"
-          accept=".pdf,.docx,.txt,.md,.markdown"
+          accept=".pdf,.docx,.pptx,.xlsx,.csv,.html,.htm,.txt,.md,.markdown"
           (change)="onFileSelected($event)"
         />
 
@@ -104,7 +104,7 @@
               <span class="material-symbols-outlined">cloud_upload</span>
             </span>
             <span class="drop-title">Drop your file here, or <span class="drop-accent">browse</span></span>
-            <span class="drop-hint muted">PDF, DOCX, TXT, or Markdown · up to 50 MB</span>
+            <span class="drop-hint muted">PDF, DOCX, PPTX, XLSX, CSV, HTML, TXT, MD · up to 50 MB</span>
           </div>
         }
 
@@ -203,7 +203,10 @@
                 @if (!doc.is_active) {
                   <span class="badge badge-neutral">Inactive</span>
                 } @else if (doc.latest_status === 'processing') {
-                  <span class="badge badge-warning">Processing</span>
+                  <span class="badge badge-warning">
+                    <span class="badge-pulse"></span>
+                    <span>Processing</span>
+                  </span>
                 } @else if (doc.latest_status === 'failed') {
                   <span class="badge badge-error" [title]="doc.latest_error || ''">Failed</span>
                 } @else {

@@ -75,4 +75,24 @@ export class SettingsApiService {
       }>('/api/admin/users/storage'),
     );
   }
+
+  updateAdminUser(
+    userId: string,
+    payload: { status?: 'active' | 'suspended'; storage_quota_bytes?: number },
+  ): Promise<{ user: { id: string; status: string; storage_quota_bytes: number } }> {
+    return firstValueFrom(
+      this.http.patch<{ user: { id: string; status: string; storage_quota_bytes: number } }>(
+        `/api/admin/users/${userId}`,
+        payload,
+      ),
+    );
+  }
+
+  resetAdminUserPassword(userId: string, newPassword: string): Promise<{ ok: boolean }> {
+    return firstValueFrom(
+      this.http.post<{ ok: boolean }>(`/api/admin/users/${userId}/reset-password`, {
+        new_password: newPassword,
+      }),
+    );
+  }
 }

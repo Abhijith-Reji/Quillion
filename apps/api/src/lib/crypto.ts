@@ -45,12 +45,16 @@ export function decryptSecret(payload: string): string {
   return decrypted.toString('utf8');
 }
 
-export type AllowedFileExt = 'pdf' | 'docx' | 'txt' | 'md';
+export type AllowedFileExt = 'pdf' | 'docx' | 'txt' | 'md' | 'csv' | 'html' | 'pptx' | 'xlsx';
 
 export function detectFileExtension(filename: string): AllowedFileExt | null {
   const lower = filename.toLowerCase();
   if (lower.endsWith('.pdf')) return 'pdf';
   if (lower.endsWith('.docx')) return 'docx';
+  if (lower.endsWith('.pptx')) return 'pptx';
+  if (lower.endsWith('.xlsx')) return 'xlsx';
+  if (lower.endsWith('.csv')) return 'csv';
+  if (lower.endsWith('.html') || lower.endsWith('.htm')) return 'html';
   if (lower.endsWith('.txt')) return 'txt';
   if (lower.endsWith('.md') || lower.endsWith('.markdown')) return 'md';
   return null;
@@ -61,8 +65,8 @@ export function validateMagicBytes(ext: AllowedFileExt, head: Buffer): boolean {
     // %PDF-
     return head.length >= 5 && head.subarray(0, 5).toString('ascii') === '%PDF-';
   }
-  if (ext === 'docx') {
-    // ZIP local file header PK\x03\x04
+  if (ext === 'docx' || ext === 'pptx' || ext === 'xlsx') {
+    // ZIP/OOXML container local file header PK\x03\x04
     return (
       head.length >= 4 &&
       head[0] === 0x50 &&
@@ -71,7 +75,7 @@ export function validateMagicBytes(ext: AllowedFileExt, head: Buffer): boolean {
       (head[3] === 0x04 || head[3] === 0x06 || head[3] === 0x08)
     );
   }
-  // TXT / MD: reject NUL bytes in the leading sample to catch disguised binaries
+  // TXT / MD / CSV / HTML: reject NUL bytes in the leading sample to catch disguised binaries
   const sample = head.subarray(0, Math.min(head.length, 512));
   return !sample.includes(0x00);
 }

@@ -62,12 +62,12 @@
           #verPicker
           type="file"
           class="hidden-file"
-          accept=".pdf,.docx,.txt,.md,.markdown"
+          accept=".pdf,.docx,.pptx,.xlsx,.csv,.html,.htm,.txt,.md,.markdown"
           (change)="onFileSelected($event)"
         />
         <button type="button" class="file-picker-btn" (click)="verPicker.click()">
           <span class="material-symbols-outlined">attach_file</span>
-          <span class="truncate">{{ selectedFile ? selectedFile.name + ' (' + fmtBytes(selectedFile.size) + ')' : 'Choose PDF, DOCX, TXT, or Markdown file...' }}</span>
+          <span class="truncate">{{ selectedFile ? selectedFile.name + ' (' + fmtBytes(selectedFile.size) + ')' : 'Choose PDF, DOCX, PPTX, XLSX, CSV, HTML, TXT, or MD file...' }}</span>
         </button>
         <button type="button" class="btn btn-primary" [disabled]="!selectedFile || uploading()" (click)="uploadVersion()">
           {{ uploading() ? 'Uploading...' : 'Upload' }}

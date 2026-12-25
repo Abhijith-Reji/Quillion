@@ -20,3 +20,25 @@ export const updateAdminConfigSchema = z.object({
 export const testConnSchema = z.object({
   endpoint_url: z.string().trim().min(1).max(500).optional(),
 });
+
+export const adminUserIdParamsSchema = z.object({
+  id: z.string().uuid(),
+});
+
+export const adminUpdateUserSchema = z
+  .object({
+    status: z.enum(['active', 'suspended']).optional(),
+    storage_quota_bytes: z
+      .number()
+      .int()
+      .min(0)
+      .max(1024 * 1024 * 1024 * 1024)
+      .optional(),
+  })
+  .refine((v) => v.status !== undefined || v.storage_quota_bytes !== undefined, {
+    message: 'At least one field must be provided',
+  });
+
+export const adminResetPasswordSchema = z.object({
+  new_password: z.string().min(8).max(72),
+});

@@ -9,6 +9,7 @@ import { withTenantTx } from '../../db/pool.js';
 import { detectFileExtension, validateMagicBytes } from '../../lib/crypto.js';
 import { ApiError } from '../../lib/errors.js';
 import type { AuthContext } from '../../lib/jwt.js';
+import { extractPptxSlidesFromBuffer, extractXlsxSheetsFromBuffer } from '../../services/chunker.js';
 
 async function streamFileWithLimits(
   stream: NodeJS.ReadableStream,
@@ -186,7 +187,7 @@ export async function uploadDocumentVersion(params: {
   const originalFilename = path.basename(params.filename || 'document.txt');
   const ext = detectFileExtension(originalFilename);
   if (!ext) {
-    throw new ApiError(400, 'Unsupported file type. Allowed formats: PDF, DOCX, TXT, MD.');
+    throw new ApiError(400, 'Unsupported file type. Allowed formats: PDF, DOCX, PPTX, XLSX, CSV, HTML, TXT, MD.');
   }
 
   const isValidDocId = Boolean(
@@ -429,12 +430,25 @@ export async function getVersionPreview(auth: AuthContext, docId: string, versio
   if (ext === 'docx') {
     const extracted = await mammoth.extractRawText({ buffer: await fsp.readFile(row.resolved) });
     content = extracted.value || '';
+  } else if (ext === 'pptx') {
+    const slides = await extractPptxSlidesFromBuffer(await fsp.readFile(row.resolved));
+    content = slides.map((s) => `## Slide ${s.slide}\n\n${s.text}`).join('\n\n');
+  } else if (ext === 'xlsx') {
+    const sheets = await extractXlsxSheetsFromBuffer(await fsp.readFile(row.resolved));
+    content = sheets.map((s) => `## ${s.name}\n\n${s.text}`).join('\n\n');
+  } else if (ext === 'html') {
+    const rawHtml = await fsp.readFile(row.resolved, 'utf8');
+    content = rawHtml
+      .replace(/<(script|style|noscript)[^>]*>[\s\S]*?<\/\1>/gi, '')
+      .replace(/<[^>]+>/g, ' ')
+      .replace(/[ \t]{2,}/g, ' ')
+      .trim();
   } else {
     content = await fsp.readFile(row.resolved, 'utf8');
   }
 
   return {
-    kind: ext === 'md' ? 'markdown' : 'text',
+    kind: ext === 'md' || ext === 'pptx' || ext === 'xlsx' ? 'markdown' : 'text',
     original_filename: row.original_filename,
     size_bytes: row.size_bytes,
     content: content.slice(0, 250_000),

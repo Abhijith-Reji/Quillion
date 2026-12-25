@@ -1,7 +1,9 @@
+import argon2 from 'argon2';
 import { getEnv } from '../../config/env.js';
 import { AUTO_LOGOUT_LIMITS } from '../../config/session-policy.js';
 import { withSystemTx } from '../../db/pool.js';
 import { encryptSecret } from '../../lib/crypto.js';
+import { ApiError } from '../../lib/errors.js';
 import { validateAiEndpointUrl } from '../../lib/ssrf.js';
 import { loadInstanceAiConfig } from '../../services/ollama.js';
 
@@ -202,5 +204,72 @@ export async function getAdminUsersStorage() {
         storage_quota_bytes: users.reduce((sum, u) => sum + u.storage_quota_bytes, 0),
       },
     };
+  });
+}
+
+export async function updateAdminUser(
+  actorUserId: string,
+  targetUserId: string,
+  input: { status?: 'active' | 'suspended'; storage_quota_bytes?: number },
+) {
+  if (actorUserId === targetUserId && input.status === 'suspended') {
+    throw new ApiError(400, 'You cannot suspend your own admin account.');
+  }
+
+  return withSystemTx(async (client) => {
+    const res = await client.query<{
+      id: string;
+      status: string;
+      storage_quota_bytes: string;
+    }>(
+      `UPDATE users
+       SET status = COALESCE($2, status),
+           storage_quota_bytes = COALESCE($3, storage_quota_bytes),
+           updated_at = now()
+       WHERE id = $1
+       RETURNING id, status, storage_quota_bytes`,
+      [targetUserId, input.status ?? null, input.storage_quota_bytes ?? null],
+    );
+    if (res.rowCount === 0) {
+      throw new ApiError(404, 'User not found');
+    }
+
+    if (input.status === 'suspended') {
+      await client.query(
+        `UPDATE auth_sessions
+         SET revoked_at = COALESCE(revoked_at, now()), revoked_reason = 'admin_suspended'
+         WHERE user_id = $1 AND revoked_at IS NULL`,
+        [targetUserId],
+      );
+    }
+
+    const row = res.rows[0]!;
+    return {
+      user: {
+        id: row.id,
+        status: row.status,
+        storage_quota_bytes: Number(row.storage_quota_bytes),
+      },
+    };
+  });
+}
+
+export async function resetAdminUserPassword(targetUserId: string, newPassword: string) {
+  const newHash = await argon2.hash(newPassword, { type: argon2.argon2id });
+  return withSystemTx(async (client) => {
+    const res = await client.query(
+      `UPDATE users SET password_hash = $2, updated_at = now() WHERE id = $1 RETURNING id`,
+      [targetUserId, newHash],
+    );
+    if (res.rowCount === 0) {
+      throw new ApiError(404, 'User not found');
+    }
+    await client.query(
+      `UPDATE auth_sessions
+       SET revoked_at = COALESCE(revoked_at, now()), revoked_reason = 'admin_password_reset'
+       WHERE user_id = $1 AND revoked_at IS NULL`,
+      [targetUserId],
+    );
+    return { ok: true };
   });
 }

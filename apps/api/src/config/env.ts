@@ -47,6 +47,13 @@ const envSchema = z.object({
 
   WORKER_POLL_MS: z.coerce.number().int().min(250).default(1500),
   WORKER_LEASE_MINUTES: z.coerce.number().int().min(1).default(10),
+
+  OCR_ENABLED: z
+    .string()
+    .default('true')
+    .transform((v) => v.toLowerCase() !== 'false'),
+  OCR_MAX_PAGES: z.coerce.number().int().min(1).max(100).default(20),
+  OCR_LANG: z.string().min(2).max(32).default('eng'),
 });
 
 export type AppEnv = z.infer<typeof envSchema>;

@@ -1,7 +1,7 @@
 # Quillion — Feature Tracker & Change Log
 
 **Spec Baseline:** Quillion PRD v2.1 (`https://quillion.lan`)  
-**Last Updated:** 2026-12-24
+**Last Updated:** 2026-12-25
 
 This file tracks all baseline features, additions, and spec changes outside the original `.docx` / `.pptx` files so requirements stay synchronized across docs, Stitch UI, API, and Angular frontend.
 
@@ -28,16 +28,19 @@ This file tracks all baseline features, additions, and spec changes outside the 
 | F-05 | Admin per-user storage usage overview table | Phase 1 | `AiSettings.html` | Done (Code & Build) | `GET /api/admin/users/storage` (`role === 'admin'`, `403` otherwise): name, email, role, status, doc count, used/quota bytes, `%`. |
 | F-06 | Document upload (50 MB cap, 5 GB quota lock, magic-byte validation) & durable `ingestion_jobs` worker | Phase 1 | `DocumentsLibrary.html` | Done (Code & Build) | PDF (text-layer only), DOCX, TXT, MD. Scanned PDFs fail cleanly (no OCR in v1). |
 | F-07 | Filtered Hybrid RAG (iterative HNSW + GIN FTS + RRF) with cosine similarity no-evidence guard | Phase 1 | `RagChat.html` | Done (Code & Build) | Single PG transaction (`SET LOCAL hnsw.*` + RLS). Fixed "not found" reply skips LLM. |
-| F-08 | Unbuffered `fetch` SSE chat streaming with citations, follow-up query rewriting & explicit `num_ctx` | Phase 1 | `RagChat.html` | Done (Code & Build) | Uses `AbortController` (Stop Streaming) + single `401` Web-Locks refresh retry. |
-| F-09 | **Sidebar Chat History** (select/resume session, hover **Rename** inline, hover **Delete**) | Phase 1 | `RagChat.html` (`Recent Chats` sidebar) + `ChatHistory.html` | Done (Code & Build) | Uses `conversations` + `messages` tables (`GET/PATCH/DELETE /api/conversations`). |
+| F-08 | Unbuffered `fetch` SSE chat streaming with citations, follow-up query rewriting (matched `num_ctx` + greeting bypass) & `h.mm AM/PM` timestamps | Phase 1/3 | `RagChat.html` | Done | Uses `AbortController` (ChatGPT/Gemini Stop button) + single `401` Web-Locks refresh retry. |
+| F-09 | **Sidebar Chat History** (select/resume session, hover Pin/Rename/Delete, drag-and-drop reorder, marquee hover scroll, auto-hiding `4px` scrollbar) | Phase 1/3 | `RagChat.html` (`Recent Chats` sidebar) | Done | Replaced standalone `/history` page; pinned always stay on top, last-worked chats rise to top. |
 | F-10 | Non-blocking document versioning (`v1` stays searchable while `v2` indexes) | Phase 2 | `DocumentDetail.html` | Done (Code & Build) | Version history, upload new version, retry failed version on `/documents/:id`. |
-| F-11 | Inline document preview (PDF HTTP `Range`, sanitized MD/TXT/DOCX) + citation deep-linking | Phase 2 | `DocumentDetail.html` | Done (Code & Build) | `/preview` + `/chunks` endpoints, PDF `#page=N`, highlighted cited chunk tab, download button. |
-| F-12 | Category CRUD + protected `General` + transactional chunk `category_id` sync | Phase 1 (basic) / Phase 2 (full) | `Categories.html` | Done (Code & Build) | Case-insensitive unique index `(tenant_id, user_id, LOWER(name))`; move category dropdown on `/documents/:id`. |
+| F-11 | Inline document preview (PDF HTTP `Range`, sanitized MD/TXT/DOCX) + citation deep-linking | Phase 2 | `DocumentDetail.html` | Done (Code & Build) | `/preview` + `/chunks` endpoints, PDF `#page=N` + open in new tab, highlighted cited chunk tab, download button. |
+| F-12 | Category CRUD + protected `General` + transactional chunk `category_id` sync | Phase 1 (basic) / Phase 2 (full) | `Categories.html` | Done (Code & Build) | Modal create dialog; case-insensitive unique index `(tenant_id, user_id, LOWER(name))`; move category dropdown on `/documents/:id`. |
 | F-13 | Soft deactivate & transactional hard purge via `file_cleanup_outbox` | Phase 2 | `DocumentsLibrary.html` | Done (Code & Build) | Decrements `users.storage_used_bytes` atomically; background sweeper removes files. |
-| F-14 | Profile, password change, active sessions revoke, chat history export | Phase 2 | `ProfileSecurity.html` | Done (Code & Build) | Export JSON/Markdown via `GET /api/conversations/export?format=json | md`. |
+| F-14 | Profile, password change, active sessions revoke, chat history export | Phase 2 | `ProfileSecurity.html` | Done (Code & Build) | Parsed device rows, password eye toggles, export JSON/MD via `GET /api/conversations/export?format=json \| md`. |
 | F-15 | 25–30 question retrieval `eval/` harness (Hit Rate@5, MRR) & p50/p95 benchmarks | Phase 3 | N/A | Done (Ready to Run) | 28-question multi-format suite (`eval/`) incl. 2 follow-ups & 5 negative cases. |
 | F-16 | Nightly backup (`pg_dump` + uploads sync), JWT key rotation & GitHub Actions CI | Phase 3 | N/A | Done | `backup.ps1`/`.sh`, `restore.sh`, `rotate-jwt-key.mjs`, and `ubuntu-latest` CI workflow. |
-| F-17 | Organization / Team mode, OCR for scanned PDFs, Electron desktop wrapper | Phase 4 | — | Deferred | Post-v1 roadmap. |
+| F-17 | Organization / Team mode, Electron desktop wrapper | Phase 4+ | — | Deferred | Post-v1 roadmap. |
+| F-18 | Configurable Session Auto-Logout (`002_auto_logout.sql`, admin slide toggle, user `5–240 min`, default `30 min`) | Phase 3 | `Settings` / `Profile` | Done | Cross-tab `IdleLogoutService` + `/login?reason=idle` banner. |
+| F-19 | Background Chat Runs (`ChatRunService`) with sidebar status indicators | Phase 3 | `RagChat.html` | Done | Concurrent per-chat streams survive route switches; sidebar spinner / ready dot / error dot; restores `"Searching your documents..."` on return. |
+| F-20 | Dark-mode UI Overhaul & Single-Source Theme Tokens (`_tokens.scss`) | Phase 3 | All screens | Done | `<app-select>`, redesigned `<app-confirm-dialog>`, directional tab & auth animations, modal upload/create dialogs, single-Q wordmark, smooth sidebar collapse animation. |
 
 ---
 
@@ -46,7 +49,7 @@ This file tracks all baseline features, additions, and spec changes outside the 
 ### 2026-12-24 — Phase 3 Complete (PRD Gaps G-1–G-7, Tests, Eval Harness, Ops Scripts & CI)
 
 - **G-1:** Added embedding drift stats (`active_chunks`, `mismatched_chunks`, `active_documents`) and `POST /api/admin/reindex` + Admin Settings UI button.
-- **G-2:** Added multi-select **Documents scope** popover in `/chat` wired to backend `document_ids`.
+- **G-2:** Added **Documents scope** pill selector in `/chat` wired to backend `document_ids` (simplified to single-select per user preference).
 - **G-3:** Added `chunk_size` and `chunk_overlap` controls in Workspace Settings.
 - **G-4:** Switched DOCX chunking to `mammoth.convertToHtml()` preserving `<h1>`–`<h3>` headings in `metadata_json`.
 - **G-5:** Added tighter per-route rate limits (`auth` `15/min`, `upload` `20/min`, `chat` `30/min`).

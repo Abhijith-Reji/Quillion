@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { extractDocxSectionsFromHtml, splitMarkdownByHeadings, splitWithOverlap } from '../chunker.js';
+import {
+  extractCsvChunks,
+  extractDocxSectionsFromHtml,
+  splitMarkdownByHeadings,
+  splitWithOverlap,
+} from '../chunker.js';
 
 describe('chunker heading preservation', () => {
   it('keeps Markdown section headings attached to metadata_json', () => {
@@ -41,5 +46,20 @@ describe('chunker heading preservation', () => {
     const chunks = splitWithOverlap(sample, 150, 400);
     assert.ok(chunks.length < 25, `expected bounded chunk count, got ${chunks.length}`);
     assert.ok(chunks.length >= 2);
+  });
+
+  it('chunks CSV rows with column names and strips script tags from HTML', () => {
+    const csv = 'Name,Role,Note\nAlice,Admin,"Lead, LAN"\nBob,User,Docs';
+    const csvChunks = extractCsvChunks(csv, 500, 50);
+    assert.equal(csvChunks.length, 1);
+    assert.equal(csvChunks[0]?.metadata.format, 'csv');
+    assert.match(csvChunks[0]?.content || '', /Name: Alice \| Role: Admin \| Note: Lead, LAN/);
+
+    const html = '<html><script>alert(1)</script><body><h1>Guide</h1><p>Safe text.</p></body></html>';
+    const htmlChunks = extractDocxSectionsFromHtml(html, 500, 50, 'html');
+    assert.equal(htmlChunks.length, 1);
+    assert.equal(htmlChunks[0]?.metadata.format, 'html');
+    assert.equal(htmlChunks[0]?.metadata.heading, 'Guide');
+    assert.ok(!htmlChunks[0]?.content.includes('alert(1)'));
   });
 });
