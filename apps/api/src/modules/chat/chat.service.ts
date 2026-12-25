@@ -7,6 +7,23 @@ import { retrieveHybridContext } from '../../services/rag.js';
 export const NO_EVIDENCE_REPLY =
   'I could not find relevant information for that question in your selected documents.';
 
+export const GREETING_REPLY =
+  'Hi! I am Quillion, your private LAN document assistant. Ask me a question about your uploaded documents—or pick a category/document filter below to summarize or look up specific details.';
+
+const CONVERSATIONAL_RE =
+  /^(?:(?:i\s+just\s+said\s+)?(?:hi|hello|hey|yo|sup|howdy|good\s+(?:morning|afternoon|evening))(?:\s+(?:there|quillion|again))?|how\s+are\s+you(?:\s+doing)?|who\s+are\s+you|what\s+can\s+you\s+do|thanks?(?:\s+a\s+lot|\s+you)?|ok(?:ay)?|bye|goodbye)[!.?\s]*$/i;
+
+const SUMMARY_INTENT_RE =
+  /\b(?:summari[sz]e|summary|overview|key\s+points?|main\s+(?:points?|ideas?|takeaways?)|tl;?\s*dr|what\s+is\s+(?:this|the)\s+(?:doc(?:ument)?|file|pdf)\s+about)\b/i;
+
+export function isConversationalMessage(text: string): boolean {
+  return CONVERSATIONAL_RE.test(text.trim());
+}
+
+export function isSummaryIntent(text: string): boolean {
+  return SUMMARY_INTENT_RE.test(text.trim());
+}
+
 const DEFAULT_SYSTEM_PROMPT =
   'You are Quillion, a grounded private LAN knowledge assistant. Answer ONLY using the provided context passages. Cite passages concisely with document title and page/section. If the context does not contain the answer, say so plainly.';
 
@@ -132,6 +149,19 @@ export async function runChatTurn(params: {
 
   callbacks.onMeta(conversationId);
 
+  if (isConversationalMessage(input.question)) {
+    callbacks.onRetrieval({
+      retrieval_ms: 0,
+      cache_hit: false,
+      source_count: 0,
+    });
+    callbacks.onToken(GREETING_REPLY);
+    callbacks.onSources([]);
+    const savedMsg = await saveAssistantMessage(auth, conversationId, GREETING_REPLY, []);
+    callbacks.onDone({ conversation_id: conversationId, message_id: savedMsg.id, no_evidence: false });
+    return;
+  }
+
   const standaloneQuery =
     history.length > 0
       ? await rewriteFollowUpQuery(
@@ -152,6 +182,7 @@ export async function runChatTurn(params: {
     similarityThreshold: wsSettings.similarity_threshold,
     categoryIds: input.category_ids,
     documentIds: input.document_ids,
+    allowSummaryFallback: isSummaryIntent(input.question) || isSummaryIntent(standaloneQuery),
   });
 
   callbacks.onRetrieval({

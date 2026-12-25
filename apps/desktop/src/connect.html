@@ -1,0 +1,304 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self' data:;" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Connect to Quillion</title>
+    <style>
+      :root {
+        --bg-base: #141413;
+        --bg-surface: #1f1f1e;
+        --bg-elevated: #292927;
+        --border: #343431;
+        --border-subtle: #282825;
+        --text: #f4f4f2;
+        --muted: #a3a39e;
+        --subtle: #787872;
+        --primary: #2ea078;
+        --primary-hover: #34d399;
+        --on-primary: #141413;
+        --error: #ff5449;
+        --error-bg: #690005;
+        --error-text: #ffdad6;
+      }
+
+      * { box-sizing: border-box; }
+
+      html, body {
+        margin: 0;
+        height: 100%;
+        background: var(--bg-base);
+        color: var(--text);
+        font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 24px;
+      }
+
+      .card {
+        width: 100%;
+        max-width: 440px;
+        background: var(--bg-surface);
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        padding: 28px;
+        box-shadow: 0 12px 32px rgba(0, 0, 0, 0.42);
+        display: flex;
+        flex-direction: column;
+        gap: 18px;
+      }
+
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+
+      .brand-mark {
+        width: 30px;
+        height: 30px;
+      }
+
+      .brand-name {
+        font-size: 20px;
+        font-weight: 700;
+        letter-spacing: -0.02em;
+      }
+
+      h1 {
+        margin: 0;
+        font-size: 18px;
+        font-weight: 600;
+      }
+
+      p {
+        margin: 4px 0 0;
+        font-size: 13.5px;
+        line-height: 20px;
+        color: var(--muted);
+      }
+
+      .alert {
+        display: none;
+        padding: 11px 13px;
+        border-radius: 8px;
+        background: var(--error-bg);
+        color: var(--error-text);
+        border: 1px solid var(--error);
+        font-size: 13px;
+        line-height: 19px;
+      }
+
+      .alert.visible {
+        display: block;
+      }
+
+      .alert-code {
+        display: block;
+        margin-top: 4px;
+        font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+        font-size: 11.5px;
+        opacity: 0.85;
+      }
+
+      label {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        font-size: 12.5px;
+        font-weight: 500;
+      }
+
+      input[type='url'] {
+        width: 100%;
+        padding: 10px 12px;
+        border-radius: 8px;
+        border: 1px solid var(--border);
+        background: var(--bg-elevated);
+        color: var(--text);
+        font-size: 13.5px;
+        font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+        outline: none;
+        transition: border-color 140ms ease-out;
+      }
+
+      input[type='url']:focus {
+        border-color: var(--primary);
+      }
+
+      .hint {
+        font-size: 11.5px;
+        color: var(--subtle);
+        font-weight: 400;
+      }
+
+      .actions {
+        display: flex;
+        gap: 10px;
+        justify-content: flex-end;
+        margin-top: 4px;
+      }
+
+      button {
+        height: 36px;
+        padding: 0 16px;
+        border-radius: 8px;
+        border: 1px solid transparent;
+        font-size: 13.5px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: opacity 120ms ease-out, background-color 120ms ease-out;
+      }
+
+      .btn-primary {
+        background: var(--primary);
+        color: var(--on-primary);
+      }
+
+      .btn-primary:hover {
+        background: var(--primary-hover);
+      }
+
+      .btn-secondary {
+        background: transparent;
+        border-color: var(--border);
+        color: var(--text);
+        font-weight: 500;
+      }
+
+      .btn-secondary:hover {
+        background: var(--bg-elevated);
+      }
+
+      .pin-row {
+        display: none;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        padding-top: 12px;
+        border-top: 1px solid var(--border-subtle);
+        font-size: 12px;
+        color: var(--muted);
+      }
+
+      .pin-row.visible {
+        display: flex;
+      }
+
+      .link-btn {
+        background: transparent;
+        border: none;
+        color: var(--error);
+        padding: 0;
+        height: auto;
+        font-size: 12px;
+        font-weight: 500;
+      }
+
+      .link-btn:hover {
+        text-decoration: underline;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="card">
+      <div class="brand">
+        <svg class="brand-mark" viewBox="0 0 96 96" aria-hidden="true">
+          <rect width="96" height="96" rx="22" fill="#292927" />
+          <g transform="translate(12 12)">
+            <circle cx="34" cy="34" r="22" fill="none" stroke="#f4f4f2" stroke-width="7" />
+            <path d="M36 36L48 41L66 66L41 48Z" fill="#34d399" />
+          </g>
+        </svg>
+        <span class="brand-name">Quillion</span>
+      </div>
+
+      <div>
+        <h1 id="heading">Connect to your server</h1>
+        <p id="subtext">Enter the HTTPS address of your self-hosted Quillion LAN instance.</p>
+      </div>
+
+      <div id="errorBox" class="alert" role="alert">
+        <span id="errorMsg"></span>
+        <span id="errorCode" class="alert-code"></span>
+      </div>
+
+      <form id="serverForm">
+        <label>
+          Server URL
+          <input id="serverInput" type="url" required placeholder="https://quillion.lan:8443" />
+          <span class="hint">Requires https:// (http://localhost allowed for local dev).</span>
+        </label>
+
+        <div class="actions">
+          <button type="button" id="retryBtn" class="btn-secondary">Retry</button>
+          <button type="submit" class="btn-primary">Connect</button>
+        </div>
+      </form>
+
+      <div id="pinRow" class="pin-row">
+        <span>A local Root CA certificate pin is saved for this host.</span>
+        <button type="button" id="clearPinBtn" class="link-btn">Reset pin</button>
+      </div>
+    </main>
+
+    <script>
+      const api = window.quillionDesktop;
+      const form = document.getElementById('serverForm');
+      const input = document.getElementById('serverInput');
+      const retryBtn = document.getElementById('retryBtn');
+      const clearPinBtn = document.getElementById('clearPinBtn');
+      const errorBox = document.getElementById('errorBox');
+      const errorMsg = document.getElementById('errorMsg');
+      const errorCode = document.getElementById('errorCode');
+      const heading = document.getElementById('heading');
+      const pinRow = document.getElementById('pinRow');
+
+      function showError(msg, codeText) {
+        errorMsg.textContent = msg;
+        errorCode.textContent = codeText || '';
+        errorBox.classList.add('visible');
+      }
+
+      function clearError() {
+        errorBox.classList.remove('visible');
+      }
+
+      async function init() {
+        const state = await api.getState();
+        input.value = state.serverUrl || 'https://localhost:8443';
+        pinRow.classList.toggle('visible', Boolean(state.hasCaPin));
+        if (state.errorDescription || state.errorCode) {
+          heading.textContent = 'Cannot reach Quillion';
+          showError(
+            'Check that your Quillion Docker server is running and reachable on your network, or update the server URL below.',
+            state.errorDescription ? `${state.errorDescription} (${state.errorCode ?? ''})` : '',
+          );
+        }
+      }
+
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        clearError();
+        const res = await api.saveServerUrl(input.value.trim());
+        if (!res.ok) {
+          showError(res.error || 'Invalid server URL.');
+        }
+      });
+
+      retryBtn.addEventListener('click', () => {
+        clearError();
+        void api.retryConnect();
+      });
+
+      clearPinBtn.addEventListener('click', async () => {
+        const next = await api.clearCaPin();
+        pinRow.classList.toggle('visible', Boolean(next.hasCaPin));
+      });
+
+      void init();
+    </script>
+  </body>
+</html>

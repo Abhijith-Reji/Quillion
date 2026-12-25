@@ -1,0 +1,24 @@
+{
+  "name": "quillion-desktop",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Quillion — Thin Electron Desktop Shell (Windows NSIS)",
+  "main": "dist/main.js",
+  "scripts": {
+    "icons": "node scripts/build-icons.mjs",
+    "build": "tsc -p tsconfig.json && node scripts/copy-assets.mjs",
+    "start": "npm run build && electron .",
+    "pack": "npm run icons && npm run build && electron-builder --win nsis --publish never",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "node --import tsx --test src/__tests__/*.test.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "electron": "^35.0.0",
+    "electron-builder": "^26.0.12",
+    "png-to-ico": "^2.1.8",
+    "sharp": "^0.34.1",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2"
+  }
+}

@@ -71,6 +71,7 @@ export async function retrieveHybridContext(params: {
   similarityThreshold: number;
   categoryIds?: string[];
   documentIds?: string[];
+  allowSummaryFallback?: boolean;
 }): Promise<HybridRetrievalResult> {
   const start = performance.now();
   const normalizedQuery = params.query.trim().toLowerCase().replace(/\s+/g, ' ');
@@ -225,10 +226,21 @@ export async function retrieveHybridContext(params: {
   });
 
   // No-evidence guard: require raw cosine similarity >= threshold OR exact FTS keyword match
-  const qualified = Array.from(fused.values())
+  let qualified = Array.from(fused.values())
     .filter((item) => item.similarity >= params.similarityThreshold || item.ftsMatched)
     .sort((a, b) => b.rrfScore - a.rrfScore)
     .slice(0, params.topK);
+
+  // Broad summary/overview queries often lack specific FTS keywords and score ~0.48-0.54
+  // with nomic-embed-text; fall back to top scoped chunks so summaries work reliably.
+  if (qualified.length === 0 && params.allowSummaryFallback && vectorRows.length > 0) {
+    qualified = vectorRows.slice(0, params.topK).map((row, idx) => ({
+      ...row,
+      similarity: row.similarity,
+      ftsMatched: false,
+      rrfScore: 1 / (RRF_K + idx + 1),
+    }));
+  }
 
   const retrievalMs = Math.round(performance.now() - start);
 

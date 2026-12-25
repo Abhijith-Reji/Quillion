@@ -1,0 +1,29 @@
+appId: lan.quillion.desktop
+productName: Quillion
+copyright: Copyright © 2026 Quillion
+directories:
+  output: release
+  buildResources: build
+files:
+  - dist/**/*
+  - build/icon.ico
+  - build/tray.png
+  - package.json
+win:
+  target:
+    - target: nsis
+      arch:
+        - x64
+  icon: build/icon.ico
+  artifactName: Quillion-Setup-${version}.${ext}
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  allowElevation: false
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: Quillion
+  deleteAppDataOnUninstall: true
+  installerIcon: build/icon.ico
+  uninstallerIcon: build/icon.ico

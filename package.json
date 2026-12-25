@@ -15,6 +15,9 @@
     "seed:admin": "npm --prefix apps/api run seed:admin",
     "dev:web": "npm --prefix apps/web run start",
     "build:web": "npm --prefix apps/web run build",
+    "build:desktop": "npm --prefix apps/desktop run icons && npm --prefix apps/desktop run build",
+    "test:desktop": "npm --prefix apps/desktop test",
+    "dist:desktop": "npm --prefix apps/desktop run pack",
     "compose:up": "docker compose --env-file .env -f infra/docker-compose.yml up -d --build",
     "compose:down": "docker compose --env-file .env -f infra/docker-compose.yml down"
   }

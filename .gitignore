@@ -6,6 +6,10 @@ node_modules/
 dist/
 **/dist/
 apps/web/.angular/
+apps/desktop/release/
+apps/desktop/build/*.ico
+apps/desktop/build/*.png
+apps/desktop/SHA256SUMS.txt
 **/*.tsbuildinfo
 
 # Environment & Secrets (NEVER commit)
