@@ -220,22 +220,24 @@
               <td class="mono">{{ doc.active_chunk_count ?? 0 }}</td>
               <td class="mono">{{ fmtBytes(doc.size_bytes) }}</td>
               <td class="right actions-cell">
-                @if (doc.latest_status === 'failed') {
-                  <button type="button" class="btn btn-warning btn-icon" title="Retry indexing" (click)="retry(doc)">
-                    <span class="material-symbols-outlined">refresh</span>
+                <div class="actions-group">
+                  @if (doc.latest_status === 'failed') {
+                    <button type="button" class="btn btn-warning btn-icon" title="Retry indexing" (click)="retry(doc)">
+                      <span class="material-symbols-outlined">refresh</span>
+                    </button>
+                  }
+                  <button
+                    type="button"
+                    class="btn btn-secondary btn-icon"
+                    [title]="doc.is_active ? 'Soft deactivate' : 'Reactivate'"
+                    (click)="toggleActive(doc)"
+                  >
+                    <span class="material-symbols-outlined">{{ doc.is_active ? 'visibility_off' : 'visibility' }}</span>
                   </button>
-                }
-                <button
-                  type="button"
-                  class="btn btn-secondary btn-icon"
-                  [title]="doc.is_active ? 'Soft deactivate' : 'Reactivate'"
-                  (click)="toggleActive(doc)"
-                >
-                  <span class="material-symbols-outlined">{{ doc.is_active ? 'visibility_off' : 'visibility' }}</span>
-                </button>
-                <button type="button" class="btn btn-danger btn-icon" title="Delete" (click)="purge(doc)">
-                  <span class="material-symbols-outlined">delete_forever</span>
-                </button>
+                  <button type="button" class="btn btn-danger btn-icon" title="Delete" (click)="purge(doc)">
+                    <span class="material-symbols-outlined">delete_forever</span>
+                  </button>
+                </div>
               </td>
             </tr>
           }

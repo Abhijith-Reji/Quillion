@@ -1,7 +1,7 @@
 # Quillion — Setup, HTTPS Trust & Local Operations Guide
 
 **Baseline:** Quillion v2.1 (`https://localhost:8443` / `https://quillion.lan:8443`)  
-**Last Updated:** 2026-12-24
+**Last Updated:** 2026-12-26
 
 This guide collects all environment, Docker storage, port mapping, local HTTPS certificate trust, model download, and admin bootstrap notes so you can reproduce or troubleshoot your setup anytime.
 
@@ -122,8 +122,8 @@ docker exec -it quillion-ollama ollama list
 
 ---
 
-## 7. Seed the Initial Admin User
-Public `/register` always creates standard `role = 'user'` accounts (enforcing `max_users = 10` by default). Seed your admin account via CLI:
+## 7. Seed the Initial Admin User (Single Admin)
+Public `/register` always creates standard `role = 'user'` accounts (enforcing `max_users = 10` by default). Migration `004_single_admin.sql` adds `uq_users_single_admin` so PostgreSQL allows **strictly one** `admin` account per instance (`seed-admin.ts` also blocks creating a second admin with a different email, while allowing password resets for the existing admin email). Seed your admin account via CLI:
 ```powershell
 docker exec -it `
   -e ADMIN_EMAIL=admin@quillion.lan `
@@ -158,7 +158,7 @@ Inside Quillion → **AI Settings** (Admin-Only section), you can:
 - **Port 80 bind error on Windows:** Confirm `CADDY_HTTP_PORT=8080` and `CADDY_HTTPS_PORT=8443` in `.env`.
 - **`ollama_online: false` on `/api/health`:** Run `docker logs quillion-ollama` and check **AI Settings → Test Connection** (`http://ollama:11434`).
 - **Document stuck in `Failed` with embedding error:** Verify `nomic-embed-text` appears in `ollama list`, then click **Retry** on the document row.
-- **Scanned/image-only PDF fails:** Expected in v1—OCR is deferred to Phase 4. Use a text-layer PDF, DOCX, TXT, or MD file.
+- **Scanned/image-only PDF fails:** Ensure local Tesseract OCR is enabled on the API server (`OCR_ENABLED=true`, included in the API Dockerfile), or use a text-layer PDF, DOCX, PPTX, XLSX, CSV, HTML, TXT, or MD file.
 - **First chat reply takes a few seconds:** Normal on CPU-only inference while `qwen2.5:3b` loads into RAM. Subsequent replies stay warm for `30m` (`OLLAMA_KEEP_ALIVE=30m`).
 
 ---
@@ -181,3 +181,15 @@ bash infra/scripts/restore.sh <path-to-db.dump> <path-to-uploads.tar.gz>
 npm run rotate:jwt
 ```
 Backs up the previous public key to `secrets/jwt-ed25519-public-prev.pem`, generates a new Ed25519 keypair (keeping `master.key` untouched), and prints the new `JWT_KID` and `JWT_PREV_PUBLIC_KEY_PATH` to add to `.env` before restarting `quillion-api`.
+
+---
+
+## 11. Windows All-in-One Installer & Client PWA
+- **Build the installer:** `npm run dist:desktop` outputs `apps/desktop/release/Quillion-Setup-1.0.0.exe` (unsigned; SmartScreen shows *More info → Run anyway* until code-signed).
+- **Server + Admin wizard (`apps/desktop/build/installer.nsh`):** Runs right after the install-location page. Checks Docker Desktop, optionally resets an existing `quillion_pgdata` / `quillion-postgres` stack (Yes/No prompt, default No), collects Admin Name/Email/Password (passed only via in-memory env vars), and runs `resources/server/bootstrap-server.ps1`:
+  - Preserves existing `.env` / `secrets/` on reinstall unless reset is approved.
+  - Generates Ed25519/AES secrets via `node:22-bookworm-slim` owned by UID `1000` (`node`) so `quillion-api` can read them cleanly.
+  - Starts Docker Compose, waits for `/api/health`, seeds the single Admin, and pulls Ollama models **only** if explicitly checked (`~2.5 GB`).
+  - Logs progress (never passwords) to `%LOCALAPPDATA%\Quillion\server-setup.log` and surfaces exact errors via `%LOCALAPPDATA%\Quillion\last-setup-error.txt`.
+- **Client PCs (PWA):** LAN users do not need the `.exe` or Docker. After trusting Caddy's `root.crt` once (Section 5), opening `https://<server-ip>:8443` in Chrome/Edge exposes the **Install app** icon (`/manifest.webmanifest` + pass-through `/sw.js`, no caching of private docs/API data).
+- **Local User Manual:** Both the web app (`/assets/manual/`) and installed desktop app (`resources/manual/`, also in System Tray) provide the illustrated `Quillion-User-Manual.pdf` and `.docx`.

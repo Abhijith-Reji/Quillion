@@ -90,6 +90,7 @@
     padding: 12px 20px;
     border-bottom: 1px solid var(--q-border-subtle);
     text-align: left;
+    vertical-align: middle;
   }
 
   th {
@@ -97,6 +98,8 @@
     font-size: 12px;
     font-weight: 500;
   }
+
+  th.right, td.right { text-align: right; }
 
   tr:last-child td { border-bottom: none; }
 }
@@ -128,7 +131,8 @@
 .meter-pct { font-size: 11px; }
 
 .right { text-align: right; }
-.actions-cell { white-space: nowrap; display: flex; justify-content: flex-end; gap: 6px; }
+.actions-cell { white-space: nowrap; }
+.actions-group { display: inline-flex; align-items: center; justify-content: flex-end; gap: 6px; }
 
 .modal-backdrop {
   position: fixed; inset: 0; z-index: 90; display: flex; align-items: center; justify-content: center;

@@ -308,45 +308,49 @@
                 </td>
                 <td class="mono">{{ u.document_count }}</td>
                 <td class="mono">{{ fmtBytes(u.storage_used_bytes) }} / {{ fmtBytes(u.storage_quota_bytes) }}</td>
-                <td class="meter-cell">
-                  <div class="meter-bar">
-                    <div class="meter-fill" [style.width.%]="u.usage_percent > 100 ? 100 : u.usage_percent"></div>
+                <td>
+                  <div class="meter-cell">
+                    <div class="meter-bar">
+                      <div class="meter-fill" [style.width.%]="u.usage_percent > 100 ? 100 : u.usage_percent"></div>
+                    </div>
+                    <span class="mono muted meter-pct">{{ u.usage_percent }}%</span>
                   </div>
-                  <span class="mono muted meter-pct">{{ u.usage_percent }}%</span>
                 </td>
                 <td class="right actions-cell">
-                  <button
-                    type="button"
-                    class="btn btn-secondary btn-icon"
-                    title="Edit storage quota"
-                    aria-label="Edit storage quota"
-                    (click)="openQuotaDialog(u)"
-                  >
-                    <span class="material-symbols-outlined">storage</span>
-                  </button>
-                  <button
-                    type="button"
-                    class="btn btn-secondary btn-icon"
-                    title="Reset password"
-                    aria-label="Reset password"
-                    (click)="openResetDialog(u)"
-                  >
-                    <span class="material-symbols-outlined">lock_reset</span>
-                  </button>
-                  <button
-                    type="button"
-                    class="btn btn-icon"
-                    [class.btn-danger]="u.status === 'active'"
-                    [class.btn-primary]="u.status !== 'active'"
-                    [disabled]="isSelf(u)"
-                    [title]="isSelf(u) ? 'Cannot suspend your own account' : (u.status === 'active' ? 'Suspend user' : 'Reactivate user')"
-                    [attr.aria-label]="u.status === 'active' ? 'Suspend user' : 'Reactivate user'"
-                    (click)="toggleUserStatus(u)"
-                  >
-                    <span class="material-symbols-outlined">
-                      {{ u.status === 'active' ? 'person_off' : 'person_check' }}
-                    </span>
-                  </button>
+                  <div class="actions-group">
+                    <button
+                      type="button"
+                      class="btn btn-secondary btn-icon"
+                      title="Edit storage quota"
+                      aria-label="Edit storage quota"
+                      (click)="openQuotaDialog(u)"
+                    >
+                      <span class="material-symbols-outlined">storage</span>
+                    </button>
+                    <button
+                      type="button"
+                      class="btn btn-secondary btn-icon"
+                      title="Reset password"
+                      aria-label="Reset password"
+                      (click)="openResetDialog(u)"
+                    >
+                      <span class="material-symbols-outlined">lock_reset</span>
+                    </button>
+                    <button
+                      type="button"
+                      class="btn btn-icon"
+                      [class.btn-danger]="u.status === 'active'"
+                      [class.btn-primary]="u.status !== 'active'"
+                      [disabled]="isSelf(u)"
+                      [title]="isSelf(u) ? 'Cannot suspend your own account' : (u.status === 'active' ? 'Suspend user' : 'Reactivate user')"
+                      [attr.aria-label]="u.status === 'active' ? 'Suspend user' : 'Reactivate user'"
+                      (click)="toggleUserStatus(u)"
+                    >
+                      <span class="material-symbols-outlined">
+                        {{ u.status === 'active' ? 'person_off' : 'person_check' }}
+                      </span>
+                    </button>
+                  </div>
                 </td>
               </tr>
             }

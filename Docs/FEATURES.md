@@ -1,7 +1,7 @@
 # Quillion — Feature Tracker & Change Log
 
 **Spec Baseline:** Quillion PRD v2.1 (`https://quillion.lan`)  
-**Last Updated:** 2026-12-25
+**Last Updated:** 2026-12-26
 
 This file tracks all baseline features, additions, and spec changes outside the original `.docx` / `.pptx` files so requirements stay synchronized across docs, Stitch UI, API, and Angular frontend.
 
@@ -23,7 +23,7 @@ This file tracks all baseline features, additions, and spec changes outside the 
 | --- | --- | --- | --- | --- | --- |
 | F-01 | Auth: Login, Register, Logout, Refresh (`quillion_rt`, EdDSA JWT, Web Locks `quillion-auth-refresh`) | Phase 1 | `AuthLogin.html` | Done (Code & Build) | In-memory JWT Signal; rotating opaque refresh cookie with reuse detection. |
 | F-02 | Public registration outside login + `max_users` limit (default `10`, admin-editable) | Phase 1 | `AuthLogin.html` / `AiSettings.html` | Done (Code & Build) | Atomic check using `SELECT ... FOR UPDATE` on `instance_ai_config` during `POST /api/auth/register`. |
-| F-03 | Seeded `admin` user script (`npm run seed:admin`) | Phase 1 | N/A (CLI script) | Done (Code & Build) | Env-driven (`ADMIN_EMAIL`, `ADMIN_PASSWORD`, `ADMIN_DISPLAY_NAME`); registration always forces `role = 'user'`. |
+| F-03 | Seeded single `admin` user (`npm run seed:admin` + DB index `004_single_admin.sql`) | Phase 1/5 | N/A (CLI / Installer) | Done (Code & Build) | `uq_users_single_admin` enforces strictly one admin; registration always forces `role = 'user'`. |
 | F-04 | Admin AI Settings: endpoint allowlist, `num_ctx`, embedding model, optional encrypted API key (AES-256-GCM) | Phase 1/3 | `AiSettings.html` | Done (Code & Build) | API never returns raw key—only `has_api_key` flag + clear/replace actions. |
 | F-05 | Admin per-user storage usage overview table | Phase 1 | `AiSettings.html` | Done (Code & Build) | `GET /api/admin/users/storage` (`role === 'admin'`, `403` otherwise): name, email, role, status, doc count, used/quota bytes, `%`. |
 | F-06 | Document upload (50 MB cap, 5 GB quota lock, magic-byte validation) & durable `ingestion_jobs` worker | Phase 1 | `DocumentsLibrary.html` | Done (Code & Build) | PDF (text-layer only), DOCX, TXT, MD. Scanned PDFs fail cleanly (no OCR in v1). |
@@ -37,14 +37,25 @@ This file tracks all baseline features, additions, and spec changes outside the 
 | F-14 | Profile, password change, active sessions revoke, chat history export | Phase 2 | `ProfileSecurity.html` | Done (Code & Build) | Parsed device rows, password eye toggles, export JSON/MD via `GET /api/conversations/export?format=json \| md`. |
 | F-15 | 25–30 question retrieval `eval/` harness (Hit Rate@5, MRR) & p50/p95 benchmarks | Phase 3 | N/A | Done (Baseline Recorded) | 28-question suite (`eval/`). Baseline (`0.30`→`0.55`): **100% Hit@5 (23/23)**, **0.978 MRR**, **100% citation accuracy**, Neg FP **100% → 20% (1/5)**, retrieval **p50 71 ms / p95 93 ms**. |
 | F-16 | Nightly backup (`pg_dump` + uploads sync), JWT key rotation & GitHub Actions CI | Phase 3 | N/A | Done | `backup.ps1`/`.sh`, `restore.sh`, `rotate-jwt-key.mjs`, and `ubuntu-latest` CI workflow. |
-| F-17 | Organization / Team mode, Electron desktop wrapper | Phase 4+ | — | Deferred | Post-v1 roadmap. |
+| F-17 | Organization / Team mode | Phase 4+ | — | Deferred | Post-v1 roadmap (Electron desktop shell moved to F-23). |
 | F-18 | Configurable Session Auto-Logout (`002_auto_logout.sql`, admin slide toggle, user `5–240 min`, default `30 min`) | Phase 3 | `Settings` / `Profile` | Done | Cross-tab `IdleLogoutService` + `/login?reason=idle` banner. |
 | F-19 | Background Chat Runs (`ChatRunService`) with sidebar status indicators | Phase 3 | `RagChat.html` | Done | Concurrent per-chat streams survive route switches; sidebar spinner / ready dot / error dot; restores `"Searching your documents..."` on return. |
 | F-20 | Dark-mode UI Overhaul & Single-Source Theme Tokens (`_tokens.scss`) | Phase 3 | All screens | Done | `<app-select>`, redesigned `<app-confirm-dialog>`, directional tab & auth animations, modal upload/create dialogs, single-Q wordmark, smooth sidebar collapse animation. |
+| F-21 | Chat greeting & broad summary fallback (`chat.service.ts`, `rag.ts`) | Phase 5 | `RagChat.html` | Done | Instant greeting reply; summary/overview prompts fall back to top scoped chunks while keeping strict `0.55` threshold for off-topic queries. |
+| F-22 | Compact About dialog, sidebar footer `info` trigger, favicon & illustrated User Manual (PDF/DOCX) | Phase 5 | `AboutQuillionCompact.html` | Done | Served at `/assets/manual/` and bundled locally under `resources/manual/` + System Tray. |
+| F-23 | Hardened Electron desktop shell & All-in-One Windows Server + Admin NSIS installer (`apps/desktop/`) | Phase 5 | N/A (NSIS) | Done | Root/issuer CA pinning, sandboxed shell, no menu strip, tray lifecycle, Server/Admin wizard, UID `1000` secrets, reset prompt, exact error dialog, safe Docker uninstall prompt. |
+| F-24 | Client PWA installability (`manifest.webmanifest`, privacy-safe `sw.js`, PNG icons) | Phase 5 | N/A | Done | Zero caching of private API/doc responses; Chrome/Edge install icon once Caddy `root.crt` is trusted. |
 
 ---
 
 ## Change Log
+
+### 2026-12-26 — Phase 5 Complete (Desktop App, Single Admin, Manual, PWA & Server Installer)
+
+- **`6cdf4f0`:** Added hardened thin Electron shell (`apps/desktop/`), no menu bar strip, tray lifecycle, root/issuer CA pinning, and instant greeting + broad summary fallback in `chat.service.ts` / `rag.ts`.
+- **`2fee46d`:** Enforced strictly one admin at the PostgreSQL level (`004_single_admin.sql` + `seed-admin.ts` guard), allowed NSIS elevation (`allowElevation: true`), and aligned `:8443` `CORS_ORIGINS`/`APP_ORIGIN` defaults.
+- **`220877d`:** Added compact Stitch-designed About dialog (`info` icon inside sidebar profile pill), Quillion `favicon.ico`, and illustrated `Quillion-User-Manual.pdf`/`.docx` served via Caddy and bundled into `resources/manual/` + System Tray.
+- **`de6f0b3` + installer & UI fixes:** Added privacy-safe Client PWA (`manifest.webmanifest`, `sw.js`, `192`/`512`/maskable PNG icons, Caddy headers) and upgraded `Quillion-Setup-1.0.0.exe` into an All-in-One Server + Admin NSIS installer (`installer.nsh` + `bootstrap-server.ps1`) with Docker check, existing-stack reset prompt, UID `1000` secret ownership, register-based credential passing, exact error surfacing via `last-setup-error.txt`, Windows PowerShell 5.1 `Invoke-Native` stderr guard, and interactive PowerShell Docker uninstall cleanup. Fixed table row-border alignment on Documents Library and Settings → User Storage (moved `display: flex` off `<td>` into inner wrapper `<div>`s).
 
 ### 2026-12-24 — Phase 3 Complete (PRD Gaps G-1–G-7, Tests, Eval Harness, Ops Scripts & CI)
 

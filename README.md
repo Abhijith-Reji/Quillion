@@ -13,8 +13,8 @@ Self-hosted, privacy-first RAG (Retrieval-Augmented Generation) knowledge assist
 
 **Highlights:**
 - **Multi-format ingestion:** PDF (text-layer + optional local Tesseract OCR for scanned PDFs), DOCX, PPTX, XLSX, CSV, HTML, TXT, and Markdown
-- **Hybrid RAG & background chat:** Iterative HNSW + GIN FTS + RRF in RLS transactions, concurrent background streaming with sidebar status indicators, citations, and non-blocking document versioning
-- **Security & Admin:** EdDSA rotating sessions, configurable auto-logout (admin toggle + per-user `5–240 min`), encrypted provider API key, user quota/suspend/password-reset controls, and zero cloud traffic
+- **Hybrid RAG & background chat:** Iterative HNSW + GIN FTS + RRF in RLS transactions, instant conversational greetings, summary fallback, concurrent background streaming with sidebar status indicators, citations, and non-blocking document versioning
+- **Security, Admin & Access:** Single-admin DB guarantee (`uq_users_single_admin`), EdDSA rotating sessions, configurable auto-logout (`5–240 min`), encrypted provider API key, user quota/suspend/password-reset controls, **Client PWA** install from Chrome/Edge, and an **All-in-One Windows Server + Admin NSIS installer** with bundled illustrated User Manual (PDF/DOCX)
 
 ---
 
@@ -38,6 +38,11 @@ Self-hosted, privacy-first RAG (Retrieval-Augmented Generation) knowledge assist
 </details>
 
 ---
+
+## Windows Server Installer & Client PWA
+
+- **Server/Admin PC:** Run `Quillion-Setup-1.0.0.exe` (built via `npm run dist:desktop`) with **Docker Desktop** running. The wizard prompts for the initial single Admin account (name, email, password), generates `.env` and UID `1000`-readable `secrets/`, starts Docker Compose, seeds the Admin, optionally pulls Ollama models (`~2.5 GB`), and bundles the User Manual locally under `resources/manual/`.
+- **LAN Client PCs:** No `.exe` or Docker needed—open `https://<server-ip>:8443` (or `https://quillion.lan:8443`) in Chrome/Edge and click the address-bar **Install app** icon (PWA) after trusting Caddy's `root.crt` once.
 
 ## Quick Start (Docker Compose)
 
@@ -113,10 +118,12 @@ apps/
     ├── styles/           # _tokens.scss (single theme token source of truth)
     └── app/
         ├── core/         # Auth (in-memory JWT, idle logout), chat runs, guards, shared models
-        ├── shared/ui/    # <app-select>, <app-confirm-dialog>
+        ├── shared/ui/    # <app-select>, <app-confirm-dialog>, <app-about-dialog>
         ├── layout/shell/ # shell.component.{ts,html,scss} (dark mode only)
         └── features/     # auth, chat, documents, categories, settings, profile
             └── <feature>/ # *.page.{ts,html,scss} + data/*-api.service.ts
+apps/desktop/             # Electron shell, NSIS Server+Admin wizard, bootstrap-server.ps1
+Docs/manual/              # User Manual generator + illustrated PDF & DOCX
 ```
 
 > **UI Theme:** Quillion currently uses **dark mode only** (`#141413` / `#1f1f1e` / `#292927` / `#2ea078` Stitch tokens). Light mode is removed for now.
@@ -127,6 +134,7 @@ apps/
 - Setup, local HTTPS trust & operations guide: [Docs/SETUP.md](./Docs/SETUP.md)
 - Stop, restart & uninstall guide (Dev & Prod): [Docs/LIFECYCLE.md](./Docs/LIFECYCLE.md)
 - Feature tracker & change log: [Docs/FEATURES.md](./Docs/FEATURES.md)
+- User manual (PDF & DOCX): [Docs/manual/Quillion-User-Manual.pdf](./Docs/manual/Quillion-User-Manual.pdf) · [DOCX](./Docs/manual/Quillion-User-Manual.docx)
 - Original product & deck files: `Docs/`
 
 ## License

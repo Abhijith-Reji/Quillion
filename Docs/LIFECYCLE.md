@@ -1,6 +1,6 @@
 # Quillion — Stop, Restart & Uninstall Guide (Dev & Production)
 
-**Last Updated:** 2026-12-24  
+**Last Updated:** 2026-12-26  
 This guide explains how to **stop**, **restart (without rebuilding after the first build)**, and **fully uninstall/remove** Quillion in both **Development** and **Production / LAN** environments.
 
 ---
@@ -96,6 +96,12 @@ Remove-Item -Force ".\.env"
 certutil -user -delstore Root "Caddy Local Authority - 2026 ECC Root"
 ```
 To remove the source code completely, delete `D:\Development Server\Quillion\Quillion` afterward.
+
+### Windows Desktop / Server Installer Uninstall
+Uninstall via **Settings → Apps → Installed apps → Quillion → Uninstall**:
+- Automatically clears desktop client AppData (`config.json`, trusted Root CA pin, cookies/session) via `deleteAppDataOnUninstall: true`.
+- On interactive uninstall (never on upgrades or silent uninstalls), prompts **Yes / No** (default **No**) to stop and remove the Quillion Docker containers, volumes, `resources/server/.env`, and `resources/server/secrets/` via `bootstrap-server.ps1 -Uninstall`.
+- Choose **No** to keep your server database and uploaded documents intact.
 
 ---
 

@@ -11,10 +11,12 @@
   Var ChkPullModels
 
   Var DoSetupServer
+  Var ResetExistingVal
   Var AdminNameVal
   Var AdminEmailVal
   Var AdminPassVal
   Var PullModelsVal
+  Var SetupErrText
 !endif
 
 !macro customPageAfterChangeDir
@@ -86,6 +88,7 @@
     FunctionEnd
 
     Function QuillionServerSetupPageLeave
+      StrCpy $ResetExistingVal "0"
       ${NSD_GetState} $ChkSetupServer $DoSetupServer
       ${If} $DoSetupServer != ${BST_CHECKED}
         StrCpy $AdminNameVal ""
@@ -133,6 +136,23 @@
         MessageBox MB_ICONEXCLAMATION|MB_OK "Docker Desktop does not appear to be running.$\r$\n$\r$\nPlease start Docker Desktop and click Next, or uncheck 'Set up Quillion Server on this PC'."
         Abort
       ${EndIf}
+
+      ; Detect any existing Quillion Docker containers/database before installing (zero $ escaping issues)
+      nsExec::Exec '"cmd.exe" /C docker volume inspect quillion_pgdata >NUL 2>&1'
+      Pop $4
+      ${If} $4 != 0
+        nsExec::Exec '"cmd.exe" /C docker container inspect quillion-postgres >NUL 2>&1'
+        Pop $4
+      ${EndIf}
+      ${If} $4 == 0
+        MessageBox MB_ICONQUESTION|MB_YESNO|MB_DEFBUTTON2 "An existing Quillion Docker server/database was detected on this PC.$\r$\n$\r$\nClick Yes to REMOVE all existing Quillion containers and database data and perform a fresh install.$\r$\nClick No to go back (uncheck 'Set up Quillion Server' if you want to keep the existing server)." IDYES quillion_reset_ok IDNO quillion_reset_cancel
+        quillion_reset_ok:
+          StrCpy $ResetExistingVal "1"
+          Goto quillion_reset_done
+        quillion_reset_cancel:
+          Abort
+        quillion_reset_done:
+      ${EndIf}
     FunctionEnd
   !endif
 !macroend
@@ -140,25 +160,71 @@
 !macro customInstall
   ${If} $DoSetupServer == ${BST_CHECKED}
     DetailPrint "Setting up Quillion Docker server and Admin account..."
-    System::Call 'Kernel32::SetEnvironmentVariable(t "QUILLION_ADMIN_NAME", t "$AdminNameVal")'
-    System::Call 'Kernel32::SetEnvironmentVariable(t "QUILLION_ADMIN_EMAIL", t "$AdminEmailVal")'
-    System::Call 'Kernel32::SetEnvironmentVariable(t "QUILLION_ADMIN_PASSWORD", t "$AdminPassVal")'
+    StrCpy $5 $AdminNameVal
+    StrCpy $6 $AdminEmailVal
+    StrCpy $7 $AdminPassVal
+    System::Call 'Kernel32::SetEnvironmentVariable(t "QUILLION_ADMIN_NAME", t r5)'
+    System::Call 'Kernel32::SetEnvironmentVariable(t "QUILLION_ADMIN_EMAIL", t r6)'
+    System::Call 'Kernel32::SetEnvironmentVariable(t "QUILLION_ADMIN_PASSWORD", t r7)'
 
+    StrCpy $8 ""
     ${If} $PullModelsVal == "1"
-      nsExec::ExecToLog '"powershell.exe" -NoProfile -ExecutionPolicy Bypass -File "$INSTDIR\resources\server\bootstrap-server.ps1" -PullModels'
-    ${Else}
-      nsExec::ExecToLog '"powershell.exe" -NoProfile -ExecutionPolicy Bypass -File "$INSTDIR\resources\server\bootstrap-server.ps1"'
+      StrCpy $8 "$8 -PullModels"
     ${EndIf}
+    ${If} $ResetExistingVal == "1"
+      StrCpy $8 "$8 -ResetExisting"
+    ${EndIf}
+
+    nsExec::ExecToLog '"powershell.exe" -NoProfile -ExecutionPolicy Bypass -File "$INSTDIR\resources\server\bootstrap-server.ps1"$8'
     Pop $0
 
-    ; Wipe password from process memory/environment immediately after bootstrap finishes
+    ; Wipe credentials from process memory/environment immediately after bootstrap finishes
     System::Call 'Kernel32::SetEnvironmentVariable(t "QUILLION_ADMIN_NAME", i 0)'
     System::Call 'Kernel32::SetEnvironmentVariable(t "QUILLION_ADMIN_EMAIL", i 0)'
     System::Call 'Kernel32::SetEnvironmentVariable(t "QUILLION_ADMIN_PASSWORD", i 0)'
     StrCpy $AdminPassVal ""
+    StrCpy $7 ""
 
     ${If} $0 != 0
-      MessageBox MB_ICONEXCLAMATION|MB_OK "Quillion Desktop was installed, but server setup returned an error (code $0).$\r$\n$\r$\nCheck %LOCALAPPDATA%\Quillion\server-setup.log for details."
+      StrCpy $SetupErrText ""
+      ${If} ${FileExists} "$LOCALAPPDATA\Quillion\last-setup-error.txt"
+        FileOpen $9 "$LOCALAPPDATA\Quillion\last-setup-error.txt" r
+        FileRead $9 $SetupErrText
+        FileClose $9
+      ${EndIf}
+      ${If} $SetupErrText != ""
+        MessageBox MB_ICONEXCLAMATION|MB_OK "Quillion Desktop was installed, but server setup failed:$\r$\n$\r$\n$SetupErrText$\r$\n$\r$\nDetails: %LOCALAPPDATA%\Quillion\server-setup.log"
+      ${Else}
+        MessageBox MB_ICONEXCLAMATION|MB_OK "Quillion Desktop was installed, but server setup returned an error (code $0).$\r$\n$\r$\nCheck %LOCALAPPDATA%\Quillion\server-setup.log for details."
+      ${EndIf}
+    ${EndIf}
+  ${EndIf}
+!macroend
+
+!macro customUnInstall
+  ${IfNot} ${isUpdated}
+    ${IfNot} ${Silent}
+      ${If} ${FileExists} "$INSTDIR\resources\server\bootstrap-server.ps1"
+        MessageBox MB_ICONQUESTION|MB_YESNO|MB_DEFBUTTON2 "Stop and remove the Quillion Docker server and ALL stored documents, users, and database data?$\r$\n$\r$\nChoose No to keep your server data intact." IDYES quillion_remove_server IDNO quillion_keep_server
+        quillion_remove_server:
+          DetailPrint "Stopping and removing Quillion Docker containers and volumes..."
+          nsExec::ExecToLog '"powershell.exe" -NoProfile -ExecutionPolicy Bypass -File "$INSTDIR\resources\server\bootstrap-server.ps1" -Uninstall'
+          Pop $0
+          ${If} $0 != 0
+            StrCpy $1 ""
+            ${If} ${FileExists} "$LOCALAPPDATA\Quillion\last-setup-error.txt"
+              FileOpen $2 "$LOCALAPPDATA\Quillion\last-setup-error.txt" r
+              FileRead $2 $1
+              FileClose $2
+            ${EndIf}
+            ${If} $1 != ""
+              MessageBox MB_ICONEXCLAMATION|MB_OK "Desktop app was removed, but Docker cleanup failed:$\r$\n$\r$\n$1$\r$\n$\r$\nDetails: %LOCALAPPDATA%\Quillion\server-setup.log"
+            ${Else}
+              MessageBox MB_ICONEXCLAMATION|MB_OK "Desktop app was removed, but Docker cleanup returned an error (code $0).$\r$\nMake sure Docker Desktop is running or see %LOCALAPPDATA%\Quillion\server-setup.log."
+            ${EndIf}
+          ${EndIf}
+        quillion_keep_server:
+      ${EndIf}
     ${EndIf}
   ${EndIf}
 !macroend
