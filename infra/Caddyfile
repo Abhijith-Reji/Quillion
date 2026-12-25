@@ -15,6 +15,14 @@ quillion.lan, localhost {
 		-Server
 	}
 
+	# PWA manifest & service worker headers
+	@manifest path /manifest.webmanifest
+	header @manifest Content-Type "application/manifest+json; charset=utf-8"
+
+	@sw path /sw.js
+	header @sw Cache-Control "no-cache"
+	header @sw Service-Worker-Allowed "/"
+
 	# Unbuffered SSE + API proxy to Fastify
 	handle /api/* {
 		reverse_proxy api:3000 {

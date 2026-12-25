@@ -15,6 +15,35 @@ extraResources:
     filter:
       - "*.pdf"
       - "*.docx"
+  - from: ../../infra/docker-compose.yml
+    to: server/infra/docker-compose.yml
+  - from: ../../infra/Caddyfile
+    to: server/infra/Caddyfile
+  - from: ../../infra/scripts
+    to: server/infra/scripts
+  - from: ../../db/migrations
+    to: server/db/migrations
+  - from: ../../.env.example
+    to: server/.env.example
+  - from: ../../.dockerignore
+    to: server/.dockerignore
+  - from: ../../package.json
+    to: server/package.json
+  - from: ../../apps/api
+    to: server/apps/api
+    filter:
+      - "**/*"
+      - "!node_modules/**"
+      - "!dist/**"
+  - from: ../../apps/web
+    to: server/apps/web
+    filter:
+      - "**/*"
+      - "!node_modules/**"
+      - "!dist/**"
+      - "!.angular/**"
+  - from: scripts/bootstrap-server.ps1
+    to: server/bootstrap-server.ps1
 win:
   target:
     - target: nsis
@@ -23,6 +52,7 @@ win:
   icon: build/icon.ico
   artifactName: Quillion-Setup-${version}.${ext}
 nsis:
+  include: build/installer.nsh
   oneClick: false
   perMachine: false
   allowToChangeInstallationDirectory: true
