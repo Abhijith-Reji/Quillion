@@ -16,8 +16,32 @@
   Var AdminEmailVal
   Var AdminPassVal
   Var PullModelsVal
+  Var ExistingStack
   Var SetupErrText
 !endif
+
+!macro preserveLegacyServer ROOT
+  ReadRegStr $0 ${ROOT} "${INSTALL_REGISTRY_KEY}" InstallLocation
+  ${If} $0 != ""
+    ${If} ${FileExists} "$0\resources\server\.env"
+    ${OrIf} ${FileExists} "$0\resources\server\secrets\master.key"
+      nsExec::ExecToLog '"powershell.exe" -NoProfile -ExecutionPolicy Bypass -File "$PLUGINSDIR\preserve-server.ps1" -ServerDir "$0\resources\server" -MigrateOnly'
+      Pop $1
+      ${If} $1 != 0
+        MessageBox MB_ICONSTOP|MB_OK "Could not preserve the previous server settings. Setup stopped before uninstalling. See %LOCALAPPDATA%\Quillion\server-setup.log." /SD IDOK
+        Abort
+      ${EndIf}
+    ${EndIf}
+  ${EndIf}
+!macroend
+
+!macro customInit
+  ; customInstall runs too late to rescue state from the previous uninstaller.
+  InitPluginsDir
+  File /oname=$PLUGINSDIR\preserve-server.ps1 "${PROJECT_DIR}\scripts\bootstrap-server.ps1"
+  !insertmacro preserveLegacyServer HKCU
+  !insertmacro preserveLegacyServer HKLM
+!macroend
 
 !macro customPageAfterChangeDir
   !ifndef BUILD_UNINSTALLER
@@ -57,7 +81,7 @@
       ${NSD_CreatePassword} 100u 70u 190u 13u ""
       Pop $TxtAdminPassConfirm
 
-      ${NSD_CreateLabel} 100u 85u 195u 10u "Minimum 8 characters. Only one Admin account is permitted."
+      ${NSD_CreateLabel} 100u 85u 195u 10u "8-72 characters. Only one Admin account is permitted."
       Pop $0
 
       ${NSD_CreateCheckbox} 0 104u 100% 12u "Download recommended local AI models now (~2.5 GB)"
@@ -89,6 +113,12 @@
 
     Function QuillionServerSetupPageLeave
       StrCpy $ResetExistingVal "0"
+      ReadEnvStr $3 LOCALAPPDATA
+      ${If} $INSTDIR == "$3\Quillion"
+      ${OrIf} $INSTDIR == "$3\Quillion\server-data"
+        MessageBox MB_ICONEXCLAMATION|MB_OK "Choose a different installation folder. This folder is reserved for server data."
+        Abort
+      ${EndIf}
       ${NSD_GetState} $ChkSetupServer $DoSetupServer
       ${If} $DoSetupServer != ${BST_CHECKED}
         StrCpy $AdminNameVal ""
@@ -96,6 +126,34 @@
         StrCpy $AdminPassVal ""
         StrCpy $PullModelsVal "0"
         Return
+      ${EndIf}
+
+      nsExec::Exec '"cmd.exe" /C docker version >NUL 2>&1'
+      Pop $4
+      ${If} $4 != 0
+        MessageBox MB_ICONEXCLAMATION|MB_OK "Docker Desktop does not appear to be running.$\r$\n$\r$\nPlease start Docker Desktop and click Next, or uncheck 'Set up Quillion Server on this PC'."
+        Abort
+      ${EndIf}
+
+      ; Detect any existing Quillion Docker containers/database before installing (zero $ escaping issues)
+      nsExec::Exec '"cmd.exe" /C docker volume inspect quillion_pgdata >NUL 2>&1'
+      Pop $4
+      ${If} $4 != 0
+        nsExec::Exec '"cmd.exe" /C docker container inspect quillion-postgres >NUL 2>&1'
+        Pop $4
+      ${EndIf}
+      StrCpy $ExistingStack $4
+      ; A retained installation already has an admin. Do not reseed it.
+      ReadEnvStr $3 LOCALAPPDATA
+      ${If} $ExistingStack == 0
+      ${AndIf} ${FileExists} "$3\Quillion\server-data\.env"
+        MessageBox MB_ICONQUESTION|MB_YESNO "Reuse saved server settings and the existing database? Yes keeps the current Admin and data. No continues to fresh setup options." IDNO quillion_fresh
+        StrCpy $AdminNameVal ""
+        StrCpy $AdminEmailVal ""
+        StrCpy $AdminPassVal ""
+        StrCpy $PullModelsVal "0"
+        Return
+        quillion_fresh:
       ${EndIf}
 
       ${NSD_GetText} $TxtAdminName $AdminNameVal
@@ -125,27 +183,19 @@
         Abort
       ${EndIf}
 
-      ${If} $AdminPassVal != $1
+      ${If} $3 > 72
+        MessageBox MB_ICONEXCLAMATION|MB_OK "Admin Password must be at most 72 characters long."
+        Abort
+      ${EndIf}
+
+      ${If} $AdminPassVal S!= $1
         MessageBox MB_ICONEXCLAMATION|MB_OK "Admin Password and Confirm Password do not match."
         Abort
       ${EndIf}
 
-      nsExec::Exec '"cmd.exe" /C docker version >NUL 2>&1'
-      Pop $4
-      ${If} $4 != 0
-        MessageBox MB_ICONEXCLAMATION|MB_OK "Docker Desktop does not appear to be running.$\r$\n$\r$\nPlease start Docker Desktop and click Next, or uncheck 'Set up Quillion Server on this PC'."
-        Abort
-      ${EndIf}
-
-      ; Detect any existing Quillion Docker containers/database before installing (zero $ escaping issues)
-      nsExec::Exec '"cmd.exe" /C docker volume inspect quillion_pgdata >NUL 2>&1'
-      Pop $4
-      ${If} $4 != 0
-        nsExec::Exec '"cmd.exe" /C docker container inspect quillion-postgres >NUL 2>&1'
-        Pop $4
-      ${EndIf}
-      ${If} $4 == 0
-        MessageBox MB_ICONQUESTION|MB_YESNO|MB_DEFBUTTON2 "An existing Quillion Docker server/database was detected on this PC.$\r$\n$\r$\nClick Yes to REMOVE all existing Quillion containers and database data and perform a fresh install.$\r$\nClick No to go back (uncheck 'Set up Quillion Server' if you want to keep the existing server)." IDYES quillion_reset_ok IDNO quillion_reset_cancel
+      StrCpy $1 ""
+      ${If} $ExistingStack == 0
+        MessageBox MB_ICONQUESTION|MB_YESNO|MB_DEFBUTTON2 "An existing Quillion Docker server/database was detected on this PC.$\r$\n$\r$\nClick Yes to DELETE Quillion containers, volumes, documents, settings and keys and perform a fresh install.$\r$\nClick No to go back (uncheck 'Set up Quillion Server' if you want to keep the existing server)." IDYES quillion_reset_ok IDNO quillion_reset_cancel
         quillion_reset_ok:
           StrCpy $ResetExistingVal "1"
           Goto quillion_reset_done
@@ -182,13 +232,18 @@
     System::Call 'Kernel32::SetEnvironmentVariable(t "QUILLION_ADMIN_NAME", i 0)'
     System::Call 'Kernel32::SetEnvironmentVariable(t "QUILLION_ADMIN_EMAIL", i 0)'
     System::Call 'Kernel32::SetEnvironmentVariable(t "QUILLION_ADMIN_PASSWORD", i 0)'
+    StrCpy $AdminNameVal ""
+    StrCpy $AdminEmailVal ""
     StrCpy $AdminPassVal ""
+    StrCpy $5 ""
+    StrCpy $6 ""
     StrCpy $7 ""
 
     ${If} $0 != 0
       StrCpy $SetupErrText ""
-      ${If} ${FileExists} "$LOCALAPPDATA\Quillion\last-setup-error.txt"
-        FileOpen $9 "$LOCALAPPDATA\Quillion\last-setup-error.txt" r
+      ReadEnvStr $R8 LOCALAPPDATA
+      ${If} ${FileExists} "$R8\Quillion\last-setup-error.txt"
+        FileOpen $9 "$R8\Quillion\last-setup-error.txt" r
         FileRead $9 $SetupErrText
         FileClose $9
       ${EndIf}
@@ -205,15 +260,16 @@
   ${IfNot} ${isUpdated}
     ${IfNot} ${Silent}
       ${If} ${FileExists} "$INSTDIR\resources\server\bootstrap-server.ps1"
-        MessageBox MB_ICONQUESTION|MB_YESNO|MB_DEFBUTTON2 "Stop and remove the Quillion Docker server and ALL stored documents, users, and database data?$\r$\n$\r$\nChoose No to keep your server data intact." IDYES quillion_remove_server IDNO quillion_keep_server
+        MessageBox MB_ICONQUESTION|MB_YESNO|MB_DEFBUTTON2 "Stop and remove the Quillion Docker server and ALL local server data, including users, documents, settings and keys?$\r$\n$\r$\nChoose No to keep your server data intact." IDYES quillion_remove_server IDNO quillion_keep_server
         quillion_remove_server:
           DetailPrint "Stopping and removing Quillion Docker containers and volumes..."
           nsExec::ExecToLog '"powershell.exe" -NoProfile -ExecutionPolicy Bypass -File "$INSTDIR\resources\server\bootstrap-server.ps1" -Uninstall'
           Pop $0
           ${If} $0 != 0
             StrCpy $1 ""
-            ${If} ${FileExists} "$LOCALAPPDATA\Quillion\last-setup-error.txt"
-              FileOpen $2 "$LOCALAPPDATA\Quillion\last-setup-error.txt" r
+            ReadEnvStr $R8 LOCALAPPDATA
+            ${If} ${FileExists} "$R8\Quillion\last-setup-error.txt"
+              FileOpen $2 "$R8\Quillion\last-setup-error.txt" r
               FileRead $2 $1
               FileClose $2
             ${EndIf}

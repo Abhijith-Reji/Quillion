@@ -78,7 +78,7 @@ services:
       OLLAMA_KEEP_ALIVE: ${OLLAMA_KEEP_ALIVE:-30m}
     volumes:
       - uploads_data:/data/uploads
-      - ../secrets:/run/secrets/quillion:ro
+      - ${SECRETS_DIR:-../secrets}:/run/secrets/quillion:ro
     networks:
       - internal_net
 
@@ -93,7 +93,7 @@ services:
       - "${CADDY_HTTP_PORT:-8080}:80"
       - "${CADDY_HTTPS_PORT:-8443}:443"
     volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ${QUILLION_CADDYFILE:-./Caddyfile}:/etc/caddy/Caddyfile:ro
       - caddy_data:/data
       - caddy_config:/config
       - web_dist:/srv/quillion-web:ro

@@ -10,15 +10,13 @@ const topic = (id, title, lead, ...blocks) => ({ id, title, lead, blocks });
 export const sections = [
   topic('overview', 'Welcome to Quillion',
     'Quillion helps you find answers in your own documents. Ask a question in plain language, read the answer, then open the passages Quillion used to check the details.',
-    heading('Where to start'),
-    table('Your goal', 'Go to',
-      ['Connect for the first time', 'Chapters 2–3 cover the server address, Windows client, registration and sign-in.'],
-      ['Try a question', 'Follow the guided exercise in chapter 5 using a short sample file.'],
-      ['Update a file', 'Chapters 6–9 cover categories, uploads, indexing and version history.'],
-      ['Check an answer', 'Chapters 10–12 explain search filters, citations and saved chats.'],
-      ['Adjust your workspace', 'Chapters 13–15 cover AI preferences, exports, passwords and sessions.'],
-      ['Administer the server', 'Chapters 16–18 cover connection tests, model changes, accounts and quotas.'],
-      ['Find help', 'Chapters 19–22 include desktop shortcuts, troubleshooting and a glossary.']),
+    heading('Choose how to use Quillion'),
+    table('Access method', 'Choose this when…',
+      ['Server + Desktop (.exe)', 'You host Quillion on this Windows PC. Keep server setup selected and follow section 2.1. Docker Desktop must be running.'],
+      ['Desktop client only', 'You want the Windows tray controls and offline manuals. Clear Set up Quillion Server on this PC. It is checked by default.'],
+      ['Chrome or Edge PWA', 'You want a standalone window for an existing server. Install from the browser without the Windows installer.'],
+      ['Browser', 'You want to open the server address in a tab without installing an app.']),
+    note('First visit', 'Connect in chapter 2, sign in or register in chapter 3, then try a sample question in chapter 5. All four options use the same library when you sign in to the same server with the same account.'),
     heading('What happens when you ask a question'),
     steps('Quillion extracts text from each uploaded file and divides it into searchable passages.',
       'It looks for matching words and related meanings in the active documents you selected.',
@@ -39,11 +37,28 @@ export const sections = [
     steps('Connect to the local network. Enter the full address in a current browser such as Edge, Chrome or Firefox.',
       'If a certificate warning appears, check the address with your administrator. Obtain the verified local root certificate from them and follow their trust instructions for your device.',
       'Reopen the browser and visit the address again. Continue when the Quillion sign-in screen opens without a certificate warning.'),
-    heading('Install the optional Windows app'),
-    steps('Obtain Quillion-Setup-1.0.0.exe for Windows x64 from your administrator. Compare its SHA-256 checksum with their trusted copy of SHA256SUMS.txt. If Windows warns about the publisher, confirm the installer before continuing.',
-      'Run the installer, choose your installation scope and folder, then launch Quillion from Start. Installing for all users may require administrator approval.',
-      'The app starts at https://localhost:8443. On another PC, press Ctrl+Shift+S, enter the server address and select Connect. Chapter 19 explains the certificate prompt and tray menu.'),
-    note('What you need on a client PC', 'A browser or the Windows app is enough. Docker, the database and the AI models run on the server. Keep the network connection available while working.')),
+    heading('Install the Windows client only'),
+    steps('Run the verified Quillion installer. Choose the installation scope and folder. On Quillion Server & Admin Setup, clear Set up Quillion Server on this PC. This option is checked by default.',
+      'Launch Quillion. Press Ctrl+Shift+S, enter the server address and select Connect. Chapter 19 covers certificate checks and tray controls. Client PCs do not need Docker.'),
+    heading('PWA installation in Chrome or Edge'),
+    steps('Open the trusted HTTPS address. Select the Install icon in the address bar or the install option in the browser menu, then confirm. The progressive web app (PWA) opens in its own window.',
+      'Stay connected to the server. The service worker forwards requests without caching documents for offline use. To remove the PWA, open the installed app’s menu and choose Uninstall, or remove Quillion in the browser’s app settings.')),
+
+  topic('server-install', 'Windows all-in-one server installation',
+    'Use this procedure on the Windows x64 computer that will host Quillion. The first installation needs internet access for Docker images, build dependencies and any models you choose to download.',
+    heading('Prepare the server'),
+    steps('Install and start Docker Desktop with Linux containers and Docker Compose. Wait for the engine to start. Use the same Windows account for future maintenance.',
+      'Verify Quillion-Setup-1.0.0.exe against the SHA-256 checksum from your distributor. Run it, choose the installation scope and folder, then leave Set up Quillion Server on this PC selected.',
+      'For a new server, enter the admin display name, email and matching password of 8–72 characters. Select Download recommended local AI models now if needed (about 2.5 GB, off by default).'),
+    note('Data loss warning — existing server detected', 'To keep a previous installation, choose Yes only on the separate Reuse saved server settings prompt. At the fresh-install prompt, Yes permanently deletes the existing stack, users, documents, settings and keys. No returns to setup. Back up before any reset.'),
+    heading('Confirm the installation'),
+    steps('Let the installer build the services and create the administrator. Open https://localhost:8443 and sign in with the administrator email and password. A reused server keeps its original login.',
+      'Open Settings → Instance → Test Connection. Confirm that nomic-embed-text and qwen2.5:3b both appear. You can also run docker exec quillion-ollama ollama list on the server.',
+      'A successful setup can still have missing models. If a download was skipped or failed, ask the server operator to install the missing model, then test again before uploading files.'),
+    heading('Installer troubleshooting'),
+    tips('If the Docker check fails, start Docker Desktop and check that Compose is available. If the desktop app opens but the server failed, check the logs before retrying. Avoid resetting an existing database to fix a connection error.',
+      'Setup log — %LOCALAPPDATA%\\Quillion\\server-setup.log',
+      'Latest error — %LOCALAPPDATA%\\Quillion\\last-setup-error.txt')),
 
   topic('account', 'Create an account or sign in',
     'If your administrator already gave you an account, select Sign in. Otherwise, use Create account to set up your personal workspace on this server.',
@@ -55,7 +70,7 @@ export const sections = [
     heading('Return to your workspace'),
     tips('Select Sign in, enter your registered email and password, then select Sign in again. If you forget your password, ask the administrator for a reset.',
       'When you finish on a shared computer, select Sign out beside your name. Closing the desktop window only hides it in the system tray.'),
-    note('Account roles', 'Self-registration creates a standard user. The server operator provisions the single administrator account separately.')),
+    note('Account roles', 'Self-registration creates a standard user. The server installer creates the single administrator account. Sign in with that account to manage the server.')),
 
   topic('workspace', 'Find your way around',
     'Quillion opens in Chat. The left sidebar stays available while you work with documents, categories and settings. Select the icon beside the logo to collapse or expand it.',
@@ -300,9 +315,10 @@ export const sections = [
       ['Force reload', 'Ctrl+Shift+R reloads without using cached content. Finish active replies first.'],
       ['Read the manual', 'About Quillion → View User Manual displays the server PDF. Open Local Copy opens the installed PDF. The tray offers User Manual (PDF) and User Manual (DOCX).'],
       ['Quit Quillion', 'Press Ctrl+Q or select Quit Quillion in the tray to exit the app. Sign out first on a shared PC.']),
-    note('Which copy am I reading?', 'The installed manuals reflect the desktop installer you used. The server may have a newer edition. In a browser, use About Quillion → View User Manual → Open in Tab for the current web copy.'),
-    heading('Uninstall the client'),
-    tips('Quit Quillion, then open Windows Settings → Apps → Installed apps → Quillion → Uninstall. Removing the client leaves server documents, accounts and chats in place.')),
+    heading('Uninstallation and data retention'),
+    tips('Back up the database, uploads and %LOCALAPPDATA%\\Quillion\\server-data first. Quit Quillion, then open Windows Settings → Apps → Installed apps → Quillion → Uninstall.',
+      'At the server removal prompt, choose No (default) for client removal only. Docker volumes and server-data, including .env and secrets, remain. Reinstall with the same Windows account and choose Reuse to reconnect.',
+      'Yes permanently removes the local Docker stack, volumes and server-data, including keys and models. Docker Desktop must be running. This prompt is skipped during upgrades and silent uninstalls.')),
 
   topic('access-help', 'Help with access and sessions',
     'Start with the symptom below. If you need support, give the administrator the time, server address, client type and exact message. Keep passwords and provider keys private.',
@@ -362,4 +378,10 @@ export const sections = [
       ['Check free space', 'Profile → Account → Storage usage'],
       ['Download chats', 'Profile → Data Export → Export JSON or Export Markdown'],
       ['Find this guide', 'About Quillion → View User Manual'])),
-].map((section, index) => ({ ...section, title: `${index + 1}. ${section.title}` }));
+];
+
+let chapter = 0;
+for (const section of sections) {
+  const number = section.id === 'server-install' ? '2.1' : String(++chapter);
+  section.title = number + '. ' + section.title;
+}

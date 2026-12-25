@@ -2,6 +2,7 @@
   [string]$ServerDir = $PSScriptRoot,
   [switch]$PullModels,
   [switch]$ResetExisting,
+  [switch]$MigrateOnly,
   [switch]$Uninstall
 )
 
@@ -13,6 +14,15 @@ $ServerDir = $ServerDir.Trim().TrimEnd('\', '/')
 
 $logDir = Join-Path $env:LOCALAPPDATA 'Quillion'
 New-Item -ItemType Directory -Force -Path $logDir | Out-Null
+$stateDir = Join-Path $logDir 'server-data'
+$envPath = Join-Path $stateDir '.env'
+$secretsDir = Join-Path $stateDir 'secrets'
+$composePath = Join-Path $ServerDir 'infra\docker-compose.yml'
+# Process overrides avoid quoting Windows drive letters and spaces in dotenv.
+$caddyPath = Join-Path $stateDir 'Caddyfile'
+$env:QUILLION_CADDYFILE = $caddyPath.Replace('\', '/')
+$env:SECRETS_DIR = $secretsDir.Replace('\', '/')
+$env:OLLAMA_MODELS_DIR = (Join-Path $stateDir 'ollama-models').Replace('\', '/')
 $logFile = Join-Path $logDir 'server-setup.log'
 $errFile = Join-Path $logDir 'last-setup-error.txt'
 Remove-Item -Path $errFile -Force -ErrorAction SilentlyContinue
@@ -77,43 +87,71 @@ function Write-Utf8NoBom([string]$Path, [string]$Text) {
   [System.IO.File]::WriteAllText($Path, $Text, $enc)
 }
 
+function Assert-ServerKeys([string]$Dir) {
+  foreach ($key in 'jwt-ed25519-private.pem','jwt-ed25519-public.pem','master.key') {
+    if (-not (Test-Path -LiteralPath (Join-Path $Dir $key) -PathType Leaf)) {
+      throw "Missing $key in $Dir. Restore the matching server backup before continuing."
+    }
+  }
+}
+
+# Called by the new installer BEFORE electron-builder runs the old uninstaller.
+# Copy only a complete legacy state, never silently overwrite a different one.
+function Copy-LegacyState {
+  $oldEnv = Join-Path $ServerDir '.env'
+  $oldKeys = Join-Path $ServerDir 'secrets'
+  if (-not (Test-Path -LiteralPath $oldEnv) -and -not (Test-Path -LiteralPath $oldKeys)) { return }
+  Assert-ServerKeys $oldKeys
+  $files = @(Get-ChildItem -LiteralPath $oldKeys -File) + @((Get-Item -LiteralPath $oldEnv -Force))
+  New-Item -ItemType Directory -Force -Path $secretsDir | Out-Null
+  foreach ($file in $files) {
+    $dest = if ($file.FullName -eq $oldEnv) { $envPath } else { Join-Path $secretsDir $file.Name }
+    if (Test-Path -LiteralPath $dest) {
+      if ((Get-FileHash -LiteralPath $dest).Hash -ne (Get-FileHash -LiteralPath $file.FullName).Hash) {
+        throw "Conflicting server settings in $stateDir. Back up both installations before upgrading."
+      }
+    } else {
+      [IO.File]::Copy($file.FullName, $dest)
+    }
+  }
+  $oldModels = Join-Path (Split-Path -Parent $ServerDir) 'ollama-models'
+  if (Test-Path -LiteralPath $oldModels -PathType Container) {
+    $models = Join-Path $stateDir 'ollama-models'
+    New-Item -ItemType Directory -Force -Path $models | Out-Null
+    Get-ChildItem -LiteralPath $oldModels -Force | Copy-Item -Destination $models -Recurse -Force
+  }
+  Write-Log 'Preserved legacy server credentials before upgrade.'
+}
+
 function Remove-ExistingQuillionStack {
-  Write-Log 'Removing existing Quillion Docker containers and volumes...'
-  $envPath = Join-Path $ServerDir '.env'
-  $composePath = Join-Path $ServerDir 'infra\docker-compose.yml'
-
-  if ((Test-Path $envPath) -and (Test-Path $composePath)) {
-    $res = Invoke-Native -LogOutput -Command { & docker compose --env-file $envPath -f $composePath down -v --remove-orphans }
-  } else {
-    $res = Invoke-Native -LogOutput -Command { & docker compose -p quillion down -v --remove-orphans }
+  # Only remove resources owned by this Compose project. Never run down in
+  # the caller's directory, and retain credentials if any removal fails.
+  $label = 'label=com.docker.compose.project=quillion'
+  $containers = Invoke-Native -Command { & docker ps -aq --filter $label }
+  if ($containers.ExitCode -ne 0) { throw "Container lookup failed: $($containers.Output)" }
+  foreach ($id in $containers.Lines) {
+    $result = Invoke-Native -LogOutput -Command { & docker rm -f $id }
+    if ($result.ExitCode -ne 0) { throw "Container removal failed: $($result.Output)" }
   }
-  if ($res.ExitCode -ne 0) {
-    Write-Log "Warning: docker compose down exited with code $($res.ExitCode); continuing cleanup..."
+  $volumes = Invoke-Native -Command { & docker volume ls -q --filter $label }
+  if ($volumes.ExitCode -ne 0) { throw "Volume lookup failed: $($volumes.Output)" }
+  foreach ($volume in $volumes.Lines) {
+    $result = Invoke-Native -LogOutput -Command { & docker volume rm $volume }
+    if ($result.ExitCode -ne 0) { throw "Volume removal failed: $($result.Output)" }
   }
-
-  # Clean up any leftover containers/volumes created by an earlier install path
-  $cRes = Invoke-Native -Command { & docker ps -a --filter 'name=^/quillion-' --format '{{.Names}}' }
-  if ($cRes.ExitCode -eq 0 -and $cRes.Lines.Count -gt 0) {
-    foreach ($c in $cRes.Lines) {
-      $name = $c.Trim()
-      if ($name) {
-        Invoke-Native -LogOutput -Command { & docker rm -f $name } | Out-Null
-      }
+  $networks = Invoke-Native -Command { & docker network ls -q --filter $label }
+  if ($networks.ExitCode -ne 0) { throw "Network lookup failed: $($networks.Output)" }
+  foreach ($network in $networks.Lines) {
+    $result = Invoke-Native -LogOutput -Command { & docker network rm $network }
+    if ($result.ExitCode -ne 0) { throw "Network removal failed: $($result.Output)" }
+  }
+  if (Test-Path -LiteralPath $stateDir) {
+    if ((Get-Item -LiteralPath $stateDir -Force).Attributes -band [IO.FileAttributes]::ReparsePoint) {
+      throw 'Refusing to remove a linked server-data folder.'
     }
+    Remove-Item -LiteralPath $stateDir -Recurse -Force
   }
-
-  $vRes = Invoke-Native -Command { & docker volume ls --filter 'name=^quillion_' --format '{{.Name}}' }
-  if ($vRes.ExitCode -eq 0 -and $vRes.Lines.Count -gt 0) {
-    foreach ($v in $vRes.Lines) {
-      $vol = $v.Trim()
-      if ($vol) {
-        Invoke-Native -LogOutput -Command { & docker volume rm -f $vol } | Out-Null
-      }
-    }
-  }
-
-  Invoke-Native -Command { & docker network rm quillion_internal_net } | Out-Null
-  Write-Log 'Existing Quillion Docker stack removed.'
+  Write-Log 'Quillion server cleanup completed.'
 }
 
 # Read credentials from process env and immediately wipe them from env scope
@@ -125,6 +163,10 @@ Remove-Item Env:QUILLION_ADMIN_EMAIL -ErrorAction SilentlyContinue
 Remove-Item Env:QUILLION_ADMIN_PASSWORD -ErrorAction SilentlyContinue
 
 try {
+  if ($MigrateOnly) {
+    Copy-LegacyState
+    exit 0
+  }
   if ($Uninstall) {
     Write-Log "=== Quillion Server Uninstall started in '$ServerDir' ==="
     $dv = Invoke-Native -Command { & docker version }
@@ -132,8 +174,6 @@ try {
       throw 'Docker Desktop is not running, so Quillion containers and volumes could not be removed automatically.'
     }
     Remove-ExistingQuillionStack
-    Remove-Item -Path (Join-Path $ServerDir '.env') -Force -ErrorAction SilentlyContinue
-    Remove-Item -Path (Join-Path $ServerDir 'secrets') -Recurse -Force -ErrorAction SilentlyContinue
     Write-Log '=== Quillion Server Uninstall completed ==='
     exit 0
   }
@@ -156,26 +196,33 @@ try {
   }
 
   # 2. If user explicitly approved resetting an existing stack, tear it down cleanly first
-  $envPath = Join-Path $ServerDir '.env'
   $envExamplePath = Join-Path $ServerDir '.env.example'
   if ($ResetExisting) {
     Remove-ExistingQuillionStack
-    Remove-Item -Path $envPath -Force -ErrorAction SilentlyContinue
-    Remove-Item -Path (Join-Path $ServerDir 'secrets') -Recurse -Force -ErrorAction SilentlyContinue
   }
 
   # 3. Ensure .env exists (never overwrite existing .env or collide with an existing pgdata volume!)
-  if (-not (Test-Path $envPath)) {
+  New-Item -ItemType Directory -Force -Path $stateDir | Out-Null
+  if (-not (Test-Path -LiteralPath $envPath) -or -not (Test-Path -LiteralPath $secretsDir)) {
     $existingVol = Invoke-Native -Command { & docker volume ls --filter 'name=^quillion_pgdata$' --format '{{.Name}}' }
     $existingPg = Invoke-Native -Command { & docker ps -a --filter 'name=^/quillion-postgres$' --format '{{.Names}}' }
+    if ($existingVol.ExitCode -ne 0 -or $existingPg.ExitCode -ne 0) {
+      throw 'Could not check for an existing Quillion database. Check Docker Desktop.'
+    }
     if ($existingVol.Output -or $existingPg.Output) {
       throw 'An existing Quillion database (quillion_pgdata / quillion-postgres) already exists on this PC. Re-run Setup and choose Yes to reset it for a fresh install, or uncheck Server Setup to connect to the existing server.'
     }
 
+    if (Test-Path -LiteralPath $secretsDir) {
+      throw 'Existing server keys found without their .env. Restore the matching backup before continuing.'
+    }
+  }
+
+  if (-not (Test-Path -LiteralPath $envPath)) {
     Write-Log 'Generating initial .env with random database passwords...'
     $ownerPw = New-RandomSecret 24
     $appPw = New-RandomSecret 24
-    $rawEnv = Get-Content -Path $envExamplePath -Raw
+    $rawEnv = (Get-Content -LiteralPath $envExamplePath -Raw) -replace '(?m)^ADMIN_.*$', ''
     $rawEnv = $rawEnv -replace '(?m)^POSTGRES_PASSWORD=.*$', "POSTGRES_PASSWORD=$ownerPw"
     $rawEnv = $rawEnv -replace '(?m)^APP_DB_PASSWORD=.*$', "APP_DB_PASSWORD=$appPw"
     $rawEnv = $rawEnv -replace '(?m)^APP_ORIGIN=.*$', 'APP_ORIGIN=https://quillion.lan:8443'
@@ -186,14 +233,10 @@ try {
   }
 
   # 4. Ensure JWT Ed25519 keys & AES master key exist (owned by UID 1000 so quillion-api can read them!)
-  $secretsDir = Join-Path $ServerDir 'secrets'
-  $privKeyPath = Join-Path $secretsDir 'jwt-ed25519-private.pem'
-  $masterKeyPath = Join-Path $secretsDir 'master.key'
-  if (-not (Test-Path $privKeyPath) -or -not (Test-Path $masterKeyPath)) {
+  if (-not (Test-Path -LiteralPath $secretsDir)) {
     Write-Log 'Generating cryptographic secrets via Docker...'
-    New-Item -ItemType Directory -Force -Path $secretsDir | Out-Null
     $keyRes = Invoke-Native -LogOutput -Command {
-      & docker run --rm -v "${ServerDir}:/work" -w /work node:22-bookworm-slim sh -c "node infra/scripts/generate-keys.mjs && chown 1000:1000 secrets/* && chmod 600 secrets/jwt-ed25519-private.pem secrets/master.key && chmod 644 secrets/jwt-ed25519-public.pem"
+      & docker run --rm -v "${ServerDir}:/work:ro" -v "${stateDir}:/state" -w /state node:22-bookworm-slim sh -c "node /work/infra/scripts/generate-keys.mjs && chown 1000:1000 secrets/* && chmod 600 secrets/jwt-ed25519-private.pem secrets/master.key && chmod 644 secrets/jwt-ed25519-public.pem"
     }
     if ($keyRes.ExitCode -ne 0) {
       throw 'Failed to generate JWT/master keys via Docker.'
@@ -202,11 +245,16 @@ try {
     Write-Log 'Existing secrets found — preserving current keys.'
   }
 
+  Assert-ServerKeys $secretsDir
+
+  # Docker needs this bind mount even after the desktop client is removed.
+  Copy-Item -LiteralPath (Join-Path $ServerDir 'infra\Caddyfile') -Destination $caddyPath -Force
+
   # 5. Build & start Docker Compose stack
   Write-Log 'Starting Quillion Docker Compose stack (this may take a few minutes on first run)...'
   Push-Location $ServerDir
   try {
-    $upRes = Invoke-Native -LogOutput -Command { & docker compose --env-file .env -f infra/docker-compose.yml up -d --build }
+    $upRes = Invoke-Native -LogOutput -Command { & docker compose --env-file $envPath -f $composePath up -d --build }
     if ($upRes.ExitCode -ne 0) {
       throw 'docker compose up -d --build failed. Check Docker Desktop logs and server-setup.log.'
     }
@@ -239,6 +287,7 @@ try {
     Write-Log "Configuring single Admin account ($emailClean)..."
     $env:ADMIN_EMAIL = $emailClean
     $env:ADMIN_PASSWORD = $adminPassword
+    $adminPassword = $null
     $env:ADMIN_DISPLAY_NAME = $displayName
     try {
       $seedRes = Invoke-Native -Command {

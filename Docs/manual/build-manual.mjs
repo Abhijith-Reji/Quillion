@@ -242,7 +242,7 @@ async function buildDocx(outPath) {
   const parts = [];
   const logoDarkPng = await renderLogoPng(LOGO_DARK_SVG_PATH, 642); // 214x60 @ 3x => 642x180
 
-  // Cover Page (uses exact Quillion dark wordmark image — matching sidebar!)
+  // Cover Page (uses exact Quillion dark wordmark image â€” matching sidebar!)
   parts.push(`
     <w:tbl>
       <w:tblPr>
@@ -268,7 +268,7 @@ async function buildDocx(outPath) {
           ${wImageParagraph('rId3', 2568000, 720000, 'Quillion Logo', 180)}
           ${wParagraph('Private LAN Knowledge Assistant', { color: 'D4D4D0', size: 30, spaceAfter: 240 })}
           ${wParagraph(DESCRIPTION, { color: 'D4D4D0', size: 21, spaceAfter: 260 })}
-          ${wParagraph(`Version ${VERSION}   ·   ${UPDATED_LABEL}   ·   Web & Windows`, { bold: true, color: '34D399', size: 18, spaceAfter: 0 })}
+          ${wParagraph(`Version ${VERSION}   Â·   ${UPDATED_LABEL}   Â·   Web & Windows`, { bold: true, color: '34D399', size: 18, spaceAfter: 0 })}
         </w:tc>
       </w:tr>
     </w:tbl>
@@ -317,7 +317,7 @@ async function buildDocx(outPath) {
         parts.push(wCallout(block.label, block.text));
       } else if (block.type === 'list') {
         block.items.forEach((item, i) => {
-          const prefix = block.ordered ? `${i + 1}.  ` : '•  ';
+          const prefix = block.ordered ? `${i + 1}.  ` : 'â€¢  ';
           parts.push(
             wParagraph(`${prefix}${item}`, {
               color: '1F2937',
@@ -373,7 +373,7 @@ async function buildDocx(outPath) {
       <w:jc w:val="center"/>
     </w:pPr>
     <w:r><w:rPr><w:rFonts w:ascii="Segoe UI" w:hAnsi="Segoe UI"/><w:color w:val="787872"/><w:sz w:val="16"/></w:rPr>
-      <w:t xml:space="preserve">Quillion v${VERSION} — User Manual  ·  Page </w:t>
+      <w:t xml:space="preserve">Quillion v${VERSION} â€” User Manual  Â·  Page </w:t>
     </w:r>
     <w:fldSimple w:instr=" PAGE "><w:r><w:rPr><w:color w:val="787872"/><w:sz w:val="16"/></w:rPr><w:t>1</w:t></w:r></w:fldSimple>
   </w:p>
@@ -463,12 +463,12 @@ function buildHtmlForPdf() {
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <title>Quillion v${VERSION} — User Manual</title>
+  <title>Quillion v${VERSION} â€” User Manual</title>
   <style>
     @page {
       size: letter;
       margin: 0.6in 0.7in 0.68in;
-      @bottom-left { content: 'Quillion  ·  User Manual  ·  v${VERSION}'; font: 8.5pt 'Segoe UI'; color: #606861; }
+      @bottom-left { content: 'Quillion  Â·  User Manual  Â·  v${VERSION}'; font: 8.5pt 'Segoe UI'; color: #606861; }
       @bottom-right { content: counter(page) '  /  ' counter(pages); font: 8.5pt 'Segoe UI'; color: #606861; }
     }
     @page :first {
@@ -563,14 +563,14 @@ function buildHtmlForPdf() {
       column-gap: 28px;
     }
     .toc li {
-      padding: 5px 0;
+      padding: 4px 0;
       border-bottom: 1px dashed #e5e7eb;
       break-inside: avoid;
       font-size: 9.5pt;
     }
     .toc a { color: #1f2937; text-decoration: none; font-weight: 500; }
     section { break-before: page; }
-    #library, #versions, #quickstart, #chat { line-height: 1.38; }
+    #desktop, #connect, #server-install, #library, #versions, #quickstart, #chat { line-height: 1.38; }
     .back { float: right; color: #0f5a41; font-size: 9pt; margin-top: 5px; }
     figure { margin: 12px auto; break-inside: avoid; text-align: center; }
     figure img { display: block; max-width: 100%; height: auto; margin: 0 auto; }
@@ -666,7 +666,7 @@ function buildHtmlForPdf() {
   <div class="toc-wrap" id="contents">
     <div class="toc-brand">
       ${logoLightSvg}
-      <span>User Manual · v${VERSION}</span>
+      <span>User Manual Â· v${VERSION}</span>
     </div>
     <h2>Contents</h2>
     <ul class="toc">${tocHtml}</ul>
@@ -674,7 +674,7 @@ function buildHtmlForPdf() {
 
   ${sectionsHtml}
 
-  <div class="footer-note">Quillion &nbsp;·&nbsp; Private LAN Knowledge Assistant &nbsp;·&nbsp; MIT License</div>
+  <div class="footer-note">Quillion &nbsp;Â·&nbsp; Private LAN Knowledge Assistant &nbsp;Â·&nbsp; MIT License</div>
 </body>
 </html>`;
 }

@@ -100,8 +100,9 @@ To remove the source code completely, delete `D:\Development Server\Quillion\Qui
 ### Windows Desktop / Server Installer Uninstall
 Uninstall via **Settings → Apps → Installed apps → Quillion → Uninstall**:
 - Automatically clears desktop client AppData (`config.json`, trusted Root CA pin, cookies/session) via `deleteAppDataOnUninstall: true`.
-- On interactive uninstall (never on upgrades or silent uninstalls), prompts **Yes / No** (default **No**) to stop and remove the Quillion Docker containers, volumes, `resources/server/.env`, and `resources/server/secrets/` via `bootstrap-server.ps1 -Uninstall`.
-- Choose **No** to keep your server database and uploaded documents intact.
+- Back up the database, uploads and `%LOCALAPPDATA%\Quillion\server-data` together before removal. Protect this backup because it contains database credentials and encryption keys.
+- **No** (default) removes only the desktop installation. Docker volumes and persistent settings remain. To recover, reinstall as the same Windows user with Docker Desktop running, enable server setup and accept **Reuse saved server settings**. Use the existing administrator login.
+- **Yes** runs `bootstrap-server.ps1 -Uninstall` and permanently removes the Quillion Docker containers, volumes, networks and persistent `server-data` folder, including `.env`, keys and local models. If Docker cleanup fails, retain the settings and check `%LOCALAPPDATA%\Quillion\server-setup.log`. The prompt is skipped for upgrades and silent uninstalls.
 
 ---
 

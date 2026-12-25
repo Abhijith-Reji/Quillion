@@ -42,7 +42,8 @@ Self-hosted, privacy-first RAG (Retrieval-Augmented Generation) knowledge assist
 ## Windows Server Installer & Client PWA
 
 - **Server/Admin PC:** Run `Quillion-Setup-1.0.0.exe` (built via `npm run dist:desktop`) with **Docker Desktop** running. The wizard prompts for the initial single Admin account (name, email, password), generates `.env` and UID `1000`-readable `secrets/`, starts Docker Compose, seeds the Admin, optionally pulls Ollama models (`~2.5 GB`), and bundles the User Manual locally under `resources/manual/`.
-- **LAN Client PCs:** No `.exe` or Docker needed—open `https://<server-ip>:8443` (or `https://quillion.lan:8443`) in Chrome/Edge and click the address-bar **Install app** icon (PWA) after trusting Caddy's `root.crt` once.
+- **LAN client PCs** — Point `quillion.lan` to the server’s LAN IP in the client’s hosts file or router DNS. Trust the server’s verified Caddy root certificate, then open `https://quillion.lan:8443`. In Chrome or Edge, select **Install app** for a standalone window. Direct IP access requires adding the IP to `infra/Caddyfile` and the full HTTPS origin with port to `CORS_ORIGINS`, then applying the configuration.
+- **Desktop client only** — Clear **Set up Quillion Server on this PC** in the wizard. See [Windows setup and recovery](./Docs/SETUP.md#11-windows-all-in-one-installer--client-pwa).
 
 ## Quick Start (Docker Compose)
 
