@@ -8,11 +8,12 @@ import { ChatRunService } from '../../core/chat/chat-run.service';
 import { ConversationsService } from '../../core/conversations/conversations.service';
 import { ConversationRow } from '../../core/models';
 import { CurrentUserService } from '../../core/user/current-user.service';
+import { AboutDialogComponent } from '../../shared/ui/about-dialog/about-dialog.component';
 import { ConfirmDialogService } from '../../shared/ui/confirm-dialog/confirm-dialog.service';
 
 @Component({
   selector: 'app-shell',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, FormsModule],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, FormsModule, AboutDialogComponent],
   templateUrl: './shell.component.html',
   styleUrl: './shell.component.scss',
 })
@@ -28,6 +29,7 @@ export class ShellComponent implements OnInit, OnDestroy {
 
   readonly collapsed = signal(false);
   readonly closing = signal(false);
+  readonly aboutOpen = signal(false);
   private closeTimer: ReturnType<typeof setTimeout> | null = null;
   readonly editingId = signal<string | null>(null);
   readonly draggedId = signal<string | null>(null);

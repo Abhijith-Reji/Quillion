@@ -1,4 +1,5 @@
 import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, shell, Tray } from 'electron';
+import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import {
@@ -67,6 +68,25 @@ function showAndFocusWindow(): void {
   mainWindow.focus();
 }
 
+function resolveLocalManualPath(kind: 'pdf' | 'docx'): string | null {
+  const filename = kind === 'docx' ? 'Quillion-User-Manual.docx' : 'Quillion-User-Manual.pdf';
+  const candidates = [
+    path.join(process.resourcesPath, 'manual', filename),
+    path.resolve(__dirname, '../../../Docs/manual', filename),
+  ];
+  for (const candidate of candidates) {
+    if (fs.existsSync(candidate)) return candidate;
+  }
+  return null;
+}
+
+async function openLocalManual(kind: 'pdf' | 'docx'): Promise<boolean> {
+  const target = resolveLocalManualPath(kind);
+  if (!target) return false;
+  const errMsg = await shell.openPath(target);
+  return errMsg === '';
+}
+
 function createTray(): void {
   const img = nativeImage.createFromPath(trayIconPath);
   tray = new Tray(img.isEmpty() ? nativeImage.createFromPath(appIconPath) : img);
@@ -86,6 +106,27 @@ function createTray(): void {
       click: () => {
         showAndFocusWindow();
         loadConnectScreen();
+      },
+    },
+    { type: 'separator' },
+    {
+      label: 'User Manual (PDF)',
+      click: () => {
+        void openLocalManual('pdf').then((ok) => {
+          if (!ok) {
+            dialog.showErrorBox('Manual Not Found', 'Quillion-User-Manual.pdf could not be located locally.');
+          }
+        });
+      },
+    },
+    {
+      label: 'User Manual (DOCX)',
+      click: () => {
+        void openLocalManual('docx').then((ok) => {
+          if (!ok) {
+            dialog.showErrorBox('Manual Not Found', 'Quillion-User-Manual.docx could not be located locally.');
+          }
+        });
       },
     },
     { type: 'separator' },
@@ -361,6 +402,17 @@ ipcMain.handle('desktop:clear-ca-pin', (event) => {
     errorDescription: lastLoadError.description,
     hasCaPin: false,
   };
+});
+
+// Strictly allowlisted manual launcher (no arbitrary paths; configured server origin or connect.html only)
+ipcMain.handle('desktop:open-local-manual', async (event, kind: unknown) => {
+  const frameUrl = event.senderFrame?.url || '';
+  const { origin } = getConfiguredOrigin();
+  if (!isLocalConnectFrame(event) && !isSameOrigin(frameUrl, origin)) {
+    throw new Error('Unauthorized IPC sender');
+  }
+  if (kind !== 'pdf' && kind !== 'docx') return false;
+  return openLocalManual(kind);
 });
 
 app.on('second-instance', () => {

@@ -1,0 +1,63 @@
+<div class="about-backdrop" (click)="close()">
+  <div
+    class="about-dialog"
+    [class.viewer-mode]="viewingPdf()"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="about-dialog-title"
+    (click)="$event.stopPropagation()"
+  >
+    @if (viewingPdf()) {
+      <header class="viewer-header">
+        <div class="viewer-left">
+          <button type="button" class="icon-btn" (click)="backToAbout()" title="Back" aria-label="Back">
+            <span class="material-symbols-outlined">arrow_back</span>
+          </button>
+          <span class="viewer-title" id="about-dialog-title">User Manual</span>
+          <span class="version-pill mono">v{{ version }}</span>
+        </div>
+        <div class="viewer-actions">
+          <button type="button" class="btn-secondary-clean" (click)="openInViewer()">
+            <span class="material-symbols-outlined">open_in_new</span>
+            <span>{{ hasLocalDesktopManual ? 'Open Local Copy' : 'Open in Tab' }}</span>
+          </button>
+          <button type="button" class="icon-btn" (click)="close()" title="Close" aria-label="Close">
+            <span class="material-symbols-outlined">close</span>
+          </button>
+        </div>
+      </header>
+
+      <div class="pdf-stage">
+        <iframe [src]="safePdfUrl" title="Quillion User Manual PDF" class="pdf-frame"></iframe>
+      </div>
+    } @else {
+      <button type="button" class="close-corner" (click)="close()" title="Close" aria-label="Close">
+        <span class="material-symbols-outlined">close</span>
+      </button>
+
+      <div class="about-simple">
+        <div class="brand-lockup" id="about-dialog-title">
+          <img src="/assets/brand/quillion-logo-dark-bg.svg" alt="Quillion" class="about-wordmark" />
+        </div>
+
+        <div class="meta-line">
+          <span class="version-pill mono">v{{ version }}</span>
+        </div>
+
+        <p class="tagline">Private LAN Knowledge Assistant</p>
+
+        <button type="button" class="manual-btn" (click)="openInlinePdf()">
+          <span class="material-symbols-outlined">menu_book</span>
+          <span>View User Manual</span>
+        </button>
+
+        <button type="button" class="open-link" (click)="openInViewer()">
+          <span>{{ hasLocalDesktopManual ? 'Open local PDF copy' : 'Open in new tab' }}</span>
+          <span class="material-symbols-outlined">open_in_new</span>
+        </button>
+
+        <span class="privacy-line">100% Local LAN · Zero Cloud Transfer</span>
+      </div>
+    }
+  </div>
+</div>

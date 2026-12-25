@@ -18,4 +18,6 @@ contextBridge.exposeInMainWorld('quillionDesktop', {
   saveServerUrl: (url: string): Promise<SaveUrlResult> => ipcRenderer.invoke('desktop:save-server-url', url),
   retryConnect: (): Promise<void> => ipcRenderer.invoke('desktop:retry'),
   clearCaPin: (): Promise<ConnectState> => ipcRenderer.invoke('desktop:clear-ca-pin'),
+  openLocalManual: (kind: 'pdf' | 'docx'): Promise<boolean> =>
+    ipcRenderer.invoke('desktop:open-local-manual', kind),
 });

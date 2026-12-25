@@ -17,11 +17,34 @@ apps/desktop/SHA256SUMS.txt
 infra/.env
 .env.local
 .env.*.local
+.env.*
+!.env.example
 secrets/
 *.pem
 *.key
 *.crt
 !infra/scripts/
+
+# Local editor locks and manual review files
+~$*
+.~lock.*#
+/Docs/manual/drafts/
+/Docs/manual/screens/drafts/
+/Docs/manual/rendered*/
+/Docs/manual/preview*/
+/Docs/manual/page-*.png
+/Docs/manual/*.html
+
+# Desktop ships the final pair from Docs/manual. The generator needs screens/*.png.
+/Docs/manual/*.pdf
+/Docs/manual/*.docx
+!/Docs/manual/Quillion-User-Manual.pdf
+!/Docs/manual/Quillion-User-Manual.docx
+
+# The Docker web build only sees apps/web.
+/apps/web/public/assets/manual/*
+!/apps/web/public/assets/manual/Quillion-User-Manual.pdf
+!/apps/web/public/assets/manual/Quillion-User-Manual.docx
 
 # Runtime data, local models & uploads (anchored to repo root so features/*/data/ is tracked!)
 /data/

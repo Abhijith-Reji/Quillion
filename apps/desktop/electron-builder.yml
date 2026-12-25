@@ -9,6 +9,12 @@ files:
   - build/icon.ico
   - build/tray.png
   - package.json
+extraResources:
+  - from: ../../Docs/manual
+    to: manual
+    filter:
+      - "*.pdf"
+      - "*.docx"
 win:
   target:
     - target: nsis

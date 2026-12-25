@@ -166,15 +166,26 @@
             </span>
           }
         </a>
-        <button
-          type="button"
-          class="signout-pill"
-          (click)="signOut()"
-          title="Sign out"
-          aria-label="Sign out"
-        >
-          <span class="material-symbols-outlined">logout</span>
-        </button>
+        <div class="account-actions">
+          <button
+            type="button"
+            class="about-pill"
+            (click)="aboutOpen.set(true)"
+            title="About Quillion"
+            aria-label="About Quillion"
+          >
+            <span class="material-symbols-outlined">info</span>
+          </button>
+          <button
+            type="button"
+            class="signout-pill"
+            (click)="signOut()"
+            title="Sign out"
+            aria-label="Sign out"
+          >
+            <span class="material-symbols-outlined">logout</span>
+          </button>
+        </div>
       </div>
     </div>
   </aside>
@@ -182,4 +193,8 @@
   <main class="main-pane">
     <router-outlet />
   </main>
+
+  @if (aboutOpen()) {
+    <app-about-dialog (closed)="aboutOpen.set(false)" />
+  }
 </div>

@@ -105,7 +105,13 @@
       justify-content: center;
     }
 
+    .account-actions {
+      flex-direction: column;
+      gap: 6px;
+    }
+
     .account-avatar,
+    .about-pill,
     .signout-pill {
       width: 36px;
       height: 36px;
@@ -467,9 +473,17 @@
   color: var(--q-text-muted);
 }
 
+.account-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.about-pill,
 .signout-pill {
-  width: 32px;
-  height: 32px;
+  width: 30px;
+  height: 30px;
   border-radius: var(--q-radius-md);
   border: 1px solid transparent;
   background: transparent;
@@ -481,11 +495,20 @@
   flex-shrink: 0;
   transition: background-color 140ms ease-out, color 140ms ease-out, border-color 140ms ease-out;
 
-  &:hover {
-    background: var(--q-error-container);
-    color: var(--q-on-error-container);
-    border-color: var(--q-error);
+  .material-symbols-outlined {
+    font-size: 18px;
   }
+}
+
+.about-pill:hover {
+  background: var(--q-bg-hover);
+  color: var(--q-primary-hover);
+}
+
+.signout-pill:hover {
+  background: var(--q-error-container);
+  color: var(--q-on-error-container);
+  border-color: var(--q-error);
 }
 
 .main-pane {
